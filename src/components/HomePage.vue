@@ -53,7 +53,7 @@ const workflow = [
         <div class="hero-shade"></div>
         <div class="hero-grid"></div>
         <div class="hero-content">
-          <div class="hero-badge"><i></i> UAV MISSION PLATFORM <span>1.6.1</span></div>
+          <div class="hero-badge"><i></i> UAV MISSION PLATFORM <span>1.7</span></div>
           <h2>让每一次飞行任务<br /><em>可规划、可执行、可追溯</em></h2>
           <p>面向无人机航点任务的一体化运营平台，连接任务规划、飞机资产、机载执行与状态数据，形成完整任务闭环。</p>
           <div class="hero-actions">

@@ -10,7 +10,8 @@ const resourceOptions = [
   { value: 'models', label: '机型管理' },
   { value: 'system', label: '系统管理' },
   { value: 'users', label: '人员管理' },
-  { value: 'roles', label: '角色管理' }
+  { value: 'roles', label: '角色管理' },
+  { value: 'logs', label: '日志查询' }
 ]
 
 const roles = ref([])

@@ -4,6 +4,7 @@ import { message } from 'ant-design-vue'
 import AdminConsole from './components/AdminConsole.vue'
 import AircraftManagement from './components/AircraftManagement.vue'
 import HomePage from './components/HomePage.vue'
+import LogManagement from './components/LogManagement.vue'
 import ModelManagement from './components/ModelManagement.vue'
 import RoleManagement from './components/RoleManagement.vue'
 import SystemManagement from './components/SystemManagement.vue'
@@ -58,6 +59,11 @@ const viewMetaMap = {
     title: '角色管理',
     description: '定义角色类别、菜单资源与只读权限'
   },
+  logs: {
+    eyebrow: 'AUDIT LOGS',
+    title: '日志管理',
+    description: '按分类、时间、人员与飞机查询平台操作记录'
+  },
   planner: {
     eyebrow: 'ROUTE PLANNING',
     title: '航线规划',
@@ -71,7 +77,7 @@ const allowedResources = computed(() => new Set(session.value?.resources || []))
 
 function readViewFromUrl() {
   const view = new URLSearchParams(window.location.search).get('view')
-  return ['planner', 'admin', 'aircraft', 'models', 'system', 'users', 'roles'].includes(view) ? view : 'home'
+  return ['planner', 'admin', 'aircraft', 'models', 'system', 'users', 'roles', 'logs'].includes(view) ? view : 'home'
 }
 
 function switchView(view) {
@@ -277,6 +283,11 @@ onBeforeUnmount(() => {
           <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3.5 19 6v5c0 4.3-2.4 7.5-7 9.5C7.4 18.5 5 15.3 5 11V6l7-2.5Z" stroke="currentColor" stroke-width="1.7"/><path d="m9 12 2 2 4-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
           <span class="nav-copy"><strong>角色管理</strong><small>类别与菜单资源权限</small></span><span class="nav-arrow">›</span>
         </button>
+
+        <button v-if="allowedResources.has('logs')" :class="['platform-nav-item', { active: currentView === 'logs' }]" title="日志管理" @click="switchView('logs')">
+          <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none"><path d="M6 3.5h9l3 3V20H6V3.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M15 3.5V7h3M9 11h6m-6 3h6m-6 3h4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
+          <span class="nav-copy"><strong>日志管理</strong><small>登录、权限与业务审计</small></span><span class="nav-arrow">›</span>
+        </button>
       </nav>
 
       <div class="workflow-card">
@@ -289,7 +300,7 @@ onBeforeUnmount(() => {
 
       <div class="sidebar-footer">
         <span class="version-dot"></span>
-        <div><strong>Platform 1.6.1</strong><small>Server + Client 架构</small></div>
+        <div><strong>Platform 1.7</strong><small>Server + Client 架构</small></div>
         <button
           class="sidebar-toggle"
           type="button"
@@ -331,6 +342,7 @@ onBeforeUnmount(() => {
         <SystemManagement v-else-if="currentView === 'system'" :read-only="isReadOnly" />
         <UserManagement v-else-if="currentView === 'users'" />
         <RoleManagement v-else-if="currentView === 'roles'" />
+        <LogManagement v-else-if="currentView === 'logs'" />
         <WaypointGenerator v-else :read-only="isReadOnly" />
       </main>
     </section>
