@@ -245,10 +245,23 @@ textarea {
 .header-divider { width: 1px; height: 15px; background: #dce2ea; }
 .header-stack { display: flex; align-items: center; gap: 8px; }
 .header-stack span { display: flex; align-items: center; gap: 6px; padding: 5px 9px; border: 1px solid #e1e6ee; border-radius: 7px; color: #667286; font-size: 10px; background: #f8fafc; }
+.account-button, .login-button { min-height: 31px; border: 1px solid #dbe3ee; border-radius: 8px; cursor: pointer; }
+.account-button { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding: 3px 10px; color: #26354d; background: #fff; }
+.account-button b { font-size: 10px; line-height: 1.2; }.account-button small { color: #8490a2; font-size: 8px; }.account-button:hover { border-color: #9ebcff; background: #f6f9ff; }
+.login-button { padding: 0 13px; color: #fff; font-size: 10px; font-weight: 650; background: #2970ff; }
 .stack-dot { width: 5px; height: 5px; border-radius: 50%; }
 .stack-dot.mqtt { background: #3b82f6; }
 .stack-dot.stream { background: #8b5cf6; }
 .platform-content { min-height: 0; flex: 1; position: relative; overflow: hidden; }
+.embedded-login-backdrop { width: 100vw; height: 100vh; background: #edf1f7; }
+.platform-login-modal .ant-modal-content { overflow: hidden; padding: 0; border: 1px solid rgba(123, 157, 220, .3); border-radius: 16px; box-shadow: 0 24px 70px rgba(4, 15, 34, .28); }
+.platform-login-modal .ant-modal-close { color: #8ea0bb; }
+.login-panel { padding: 28px; color: #172238; background: linear-gradient(145deg, #f8fbff, #fff 55%); }
+.login-brand { display: flex; align-items: center; gap: 11px; padding-bottom: 21px; border-bottom: 1px solid #e7edf5; }
+.login-brand .brand-mark { width: 36px; height: 36px; color: #fff; background: #2468e8; box-shadow: 0 8px 20px rgba(36, 104, 232, .25); }.login-brand .brand-mark svg { width: 23px; }
+.login-brand div { display: flex; flex-direction: column; }.login-brand strong { color: #13213a; font-size: 13px; letter-spacing: .08em; }.login-brand small { margin-top: 2px; color: #8793a6; font-size: 9px; }
+.login-copy { margin: 22px 0 18px; }.login-copy > span { color: #2970ff; font-size: 8px; font-weight: 800; letter-spacing: .18em; }.login-copy h2 { margin: 5px 0 4px; font-size: 23px; }.login-copy p { margin: 0; color: #7c889a; font-size: 11px; }
+.login-form { display: flex; flex-direction: column; gap: 9px; margin-top: 16px; }.login-form label { margin-top: 4px; color: #647187; font-size: 10px; font-weight: 650; }.login-form .ant-btn { margin-top: 10px; }
 
 @media (max-width: 900px) {
   .platform-sidebar { width: 76px; flex-basis: 76px; padding-inline: 10px; }

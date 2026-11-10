@@ -3,6 +3,8 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { Modal, message } from 'ant-design-vue'
 import { encodeResourceId, taskApiRequest } from '../utils/taskApi.js'
 
+const props = defineProps({ readOnly: { type: Boolean, default: false } })
+
 const models = ref([])
 const aircrafts = ref([])
 const loading = ref(false)
@@ -158,7 +160,7 @@ onMounted(loadData)
 
       <a-alert v-if="errorText" class="mb-4" type="error" show-icon :message="errorText" />
 
-      <div class="management-layout">
+      <div :class="['management-layout', { 'read-only': props.readOnly }]">
         <section class="management-panel list-panel">
           <div class="management-toolbar">
             <div>
@@ -167,23 +169,23 @@ onMounted(loadData)
             </div>
             <div class="toolbar-actions">
               <a-input-search v-model:value="keyword" allow-clear placeholder="搜索编码、名称、厂商或描述" />
-              <a-button danger :disabled="!selectedCodes.length" @click="batchRemove">批量删除</a-button>
+              <a-button v-if="!props.readOnly" danger :disabled="!selectedCodes.length" @click="batchRemove">批量删除</a-button>
               <a-button :loading="loading" @click="loadData">刷新</a-button>
             </div>
           </div>
 
           <div class="resource-table-wrap">
             <table class="resource-table">
-              <thead><tr><th class="check-cell"></th><th>机型</th><th>厂商</th><th>描述</th><th>能力摘要</th><th>关联飞机</th><th class="action-cell">操作</th></tr></thead>
+              <thead><tr><th v-if="!props.readOnly" class="check-cell"></th><th>机型</th><th>厂商</th><th>描述</th><th>能力摘要</th><th>关联飞机</th><th v-if="!props.readOnly" class="action-cell">操作</th></tr></thead>
               <tbody>
                 <tr v-for="model in filteredModels" :key="model.modelCode">
-                  <td class="check-cell"><a-checkbox :checked="selectedCodes.includes(model.modelCode)" @update:checked="toggleSelection(model.modelCode, $event)" /></td>
+                  <td v-if="!props.readOnly" class="check-cell"><a-checkbox :checked="selectedCodes.includes(model.modelCode)" @update:checked="toggleSelection(model.modelCode, $event)" /></td>
                   <td><strong>{{ model.modelName || '-' }}</strong><small>{{ model.modelCode }}</small></td>
                   <td>{{ model.vendor || '-' }}</td>
                   <td class="description-cell" :title="model.description || ''">{{ model.description || '-' }}</td>
                   <td><div class="capability-tags"><a-tag v-if="model.capabilities?.supports_gimbal" color="blue">云台</a-tag><a-tag v-if="model.capabilities?.supports_actuator" color="purple">执行器</a-tag><span v-if="!Object.values(model.capabilities || {}).some(Boolean)">暂无能力</span></div></td>
                   <td>{{ aircrafts.filter((item) => item.modelCode === model.modelCode).length }} 架</td>
-                  <td class="action-cell"><a-button type="link" @click="editModel(model)">编辑</a-button><a-button type="link" danger @click="removeModel(model)">删除</a-button></td>
+                  <td v-if="!props.readOnly" class="action-cell"><a-button type="link" @click="editModel(model)">编辑</a-button><a-button type="link" danger @click="removeModel(model)">删除</a-button></td>
                 </tr>
                 <tr v-if="!filteredModels.length"><td colspan="7"><a-empty description="暂无匹配机型" /></td></tr>
               </tbody>
@@ -191,7 +193,7 @@ onMounted(loadData)
           </div>
         </section>
 
-        <aside class="management-panel form-panel">
+        <aside v-if="!props.readOnly" class="management-panel form-panel">
           <div class="form-heading"><span class="form-icon">{{ editingCode ? '✎' : '＋' }}</span><div><h2>{{ editingCode ? '编辑机型' : '新增机型' }}</h2><p>{{ editingCode ? `正在编辑 ${editingCode}` : '创建可复用的飞机能力模板' }}</p></div></div>
           <div class="form-body">
             <label>机型编码 <b>*</b></label><a-input v-model:value="form.modelCode" :disabled="!!editingCode" placeholder="例如 DJI-M350" />

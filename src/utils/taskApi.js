@@ -7,10 +7,31 @@ export function getTaskApiBase() {
   return localStorage.getItem('uav_task_api_base') || getDefaultTaskApiBase()
 }
 
+export function getAuthToken() {
+  return localStorage.getItem('uav_task_auth_token') || ''
+}
+
+export function setAuthToken(token) {
+  if (token) localStorage.setItem('uav_task_auth_token', token)
+  else localStorage.removeItem('uav_task_auth_token')
+}
+
+export async function authFetch(url, options = {}) {
+  const token = getAuthToken()
+  const headers = { ...options.headers }
+  if (token) headers.Authorization = `Bearer ${token}`
+  const response = await fetch(url, { ...options, headers })
+  if (response.status === 401) {
+    setAuthToken('')
+    window.dispatchEvent(new CustomEvent('uav-auth-required'))
+  }
+  return response
+}
+
 export async function taskApiRequest(path, options = {}) {
-  const response = await fetch(`${getTaskApiBase()}${path}`, {
-    headers: { 'Content-Type': 'application/json' },
-    ...options
+  const response = await authFetch(`${getTaskApiBase()}${path}`, {
+    ...options,
+    headers: { 'Content-Type': 'application/json', ...options.headers }
   })
   const data = await response.json().catch(() => ({}))
   if (!response.ok) {

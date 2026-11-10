@@ -3,7 +3,7 @@
     <div class="p-4 bg-gray-50 border-b border-gray-200">
       <div class="flex justify-between items-center mb-3">
         <h2 class="m-0 text-base font-medium text-gray-900">航线库</h2>
-        <div class="flex items-center gap-1">
+        <div v-if="!props.readOnly" class="flex items-center gap-1">
           <input ref="importInput" class="hidden" type="file" accept=".kmz,.json,application/json,application/vnd.google-earth.kmz"
             @change="handleImportFile" />
           <a-tooltip title="导入航线（支持 KMZ/JSON）">
@@ -42,7 +42,7 @@
             class="bg-gray-50 rounded p-3 mb-2 cursor-pointer border border-transparent transition-all hover:bg-gray-100 group relative"
             @click="$emit('select', item.id)">
             <div class="flex justify-between items-start gap-2 mb-2">
-              <div v-if="editingMissionId === item.id" class="flex min-w-0 flex-1 items-center gap-1" @click.stop>
+              <div v-if="!props.readOnly && editingMissionId === item.id" class="flex min-w-0 flex-1 items-center gap-1" @click.stop>
                 <a-input
                   v-model:value="draftMissionName"
                   size="small"
@@ -59,7 +59,7 @@
               </div>
               <div v-else class="flex min-w-0 flex-1 items-center gap-1">
                 <span class="min-w-0 flex-1 truncate text-sm font-medium text-gray-900">{{ item.name }}</span>
-                <a-button type="text" size="small" class="!h-6 !px-1 opacity-70 hover:opacity-100"
+                <a-button v-if="!props.readOnly" type="text" size="small" class="!h-6 !px-1 opacity-70 hover:opacity-100"
                   title="编辑航线名称" @click.stop="startRename(item)">✏️</a-button>
               </div>
               <div v-if="editingMissionId !== item.id" class="flex gap-1 flex-none">
@@ -74,10 +74,10 @@
                     </a-menu>
                   </template>
                 </a-dropdown>
-                <a-button type="text" size="small" class="!px-1 !h-6" @click.stop="$emit('edit', item.id)">
+                <a-button v-if="!props.readOnly" type="text" size="small" class="!px-1 !h-6" @click.stop="$emit('edit', item.id)">
                   <span class="text-xs">编辑</span>
                 </a-button>
-                <a-popconfirm title="确定要删除该航线吗？" ok-text="确定" cancel-text="取消" @confirm="$emit('delete', item.id)"
+                <a-popconfirm v-if="!props.readOnly" title="确定要删除该航线吗？" ok-text="确定" cancel-text="取消" @confirm="$emit('delete', item.id)"
                   @click.stop>
                   <a-button type="text" danger size="small" class="!px-1 !h-6" @click.stop>
                     <span class="text-xs">删除</span>
@@ -105,7 +105,7 @@
         <template #empty>
           <div class="py-12 flex flex-col items-center">
             <a-empty description="暂无航线" :image="simpleImage" />
-            <a-button type="primary" class="mt-4" @click="$emit('create')">新建航线</a-button>
+            <a-button v-if="!props.readOnly" type="primary" class="mt-4" @click="$emit('create')">新建航线</a-button>
           </div>
         </template>
       </a-list>
@@ -126,6 +126,10 @@ const props = defineProps({
   missions: {
     type: Array,
     default: () => []
+  },
+  readOnly: {
+    type: Boolean,
+    default: false
   }
 });
 

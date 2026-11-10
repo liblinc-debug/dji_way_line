@@ -36,7 +36,7 @@
       <!-- 视图 1: 任务库 (Mission Library) -->
       <div v-if="currentView === 'library'" class="flex h-full w-full">
         <div class="h-full w-[330px] shrink-0 border-r border-gray-200 bg-white shadow-lg pointer-events-auto">
-          <MissionLibrary :missions="missions" :selected-id="previewMission?.id" @create="showCreateModal = true"
+          <MissionLibrary :missions="missions" :selected-id="previewMission?.id" :read-only="props.readOnly" @create="showCreateModal = true"
             @select="handlePreviewMission" @edit="selectMission" @delete="deleteMission" @download="downloadMission"
             @rename="renameMission" @import="importMission"
             class="h-full" />
@@ -62,10 +62,10 @@
     </div>
 
     <!-- 创建航线模态框 -->
-    <CreateMissionModal :visible="showCreateModal" :initial-values="embeddedContext" @cancel="showCreateModal = false"
+    <CreateMissionModal v-if="!props.readOnly" :visible="showCreateModal" :initial-values="embeddedContext" @cancel="showCreateModal = false"
       @confirm="onMissionCreated" />
 
-    <AIMissionPanel ref="aiPanelRef" :mission="editingMission || previewMission" :map-context="aiMapContext"
+    <AIMissionPanel v-if="!props.readOnly" ref="aiPanelRef" :mission="editingMission || previewMission" :map-context="aiMapContext"
       :get-map-center="getMapCenter"
       :drone-context="aiDroneContext" @apply="handleApplyAIPlan"
       @request-map-selection="startAIMapSelection" />
@@ -116,7 +116,7 @@ import {
 import { mergeDerivedRequirements, normalizeRouteLinking } from '../../utils/routeLinking.js';
 import { gcj02ToWgs84 } from '../../utils/coordTransform.js';
 import { OBSTACLE_AVOIDANCE_DEFAULT } from '../../types/missionConfig.js';
-import { getTaskApiBase } from '../../utils/taskApi.js';
+import { authFetch, getTaskApiBase } from '../../utils/taskApi.js';
 import { convertAIPlanToMission } from '../../missionPlanner/adapter.js';
 import { reverseGeocodePoint } from '../../services/aiMissionService.js';
 import AIMissionPanel from '../aiMission/AIMissionPanel.vue';
@@ -125,6 +125,8 @@ import MissionCameraPreview from './MissionCameraPreview.vue';
 import WaypointEditor from './editors/WaypointEditor.vue';
 import MapViewer from './MapViewer.vue';
 import MissionLibrary from './MissionLibrary.vue';
+
+const props = defineProps({ readOnly: { type: Boolean, default: false } });
 
 const MISSIONS_STORAGE_KEY = 'missions';
 const MISSIONS_GCJ02_BACKUP_KEY = 'missions-gcj02-backup-v1';
@@ -170,7 +172,7 @@ const postBridgeMessage = (action, payload = {}) => {
 };
 
 const request = async (path, options = {}) => {
-  const response = await fetch(`${apiBase.value}${path}`, {
+  const response = await authFetch(`${apiBase.value}${path}`, {
     ...options,
     headers: {
       'Content-Type': 'application/json',

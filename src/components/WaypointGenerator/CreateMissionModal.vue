@@ -75,7 +75,7 @@ import {
   getAircraftModelMeta,
   getV2CompatibleWaypointExportMeta
 } from '../../constants/aircraftModels.js';
-import { getTaskApiBase } from '../../utils/taskApi.js';
+import { authFetch, getTaskApiBase } from '../../utils/taskApi.js';
 
 const props = defineProps({
   visible: {
@@ -105,7 +105,7 @@ const loadUserDefinedModels = async () => {
   modelLoadError.value = '';
   try {
     const apiBase = getTaskApiBase();
-    const resp = await fetch(`${apiBase}/models`, {
+    const resp = await authFetch(`${apiBase}/models`, {
       headers: { 'Content-Type': 'application/json' }
     });
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);

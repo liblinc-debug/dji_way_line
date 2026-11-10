@@ -3,6 +3,8 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { Modal, message } from 'ant-design-vue'
 import { encodeResourceId, taskApiRequest } from '../utils/taskApi.js'
 
+const props = defineProps({ readOnly: { type: Boolean, default: false } })
+
 const models = ref([])
 const aircrafts = ref([])
 const loading = ref(false)
@@ -122,30 +124,30 @@ onMounted(loadData)
 
       <a-alert v-if="errorText" class="mb-4" type="error" show-icon :message="errorText" />
 
-      <div class="management-layout">
+      <div :class="['management-layout', { 'read-only': props.readOnly }]">
         <section class="management-panel list-panel">
           <div class="management-toolbar">
             <div><h2>飞机资产台账</h2><p>维护飞机身份、机型绑定、网络地址与运行状态</p></div>
             <div class="toolbar-actions">
               <a-input-search v-model:value="keyword" allow-clear placeholder="搜索 ID、名称、机型、IP 或描述" />
               <a-select v-model:value="statusFilter" class="status-filter"><a-select-option value="all">全部状态</a-select-option><a-select-option value="online">在线</a-select-option><a-select-option value="offline">离线</a-select-option><a-select-option value="maintenance">维护中</a-select-option></a-select>
-              <a-button danger :disabled="!selectedIds.length" @click="batchRemove">批量删除</a-button>
+              <a-button v-if="!props.readOnly" danger :disabled="!selectedIds.length" @click="batchRemove">批量删除</a-button>
               <a-button :loading="loading" @click="loadData">刷新</a-button>
             </div>
           </div>
 
           <div class="resource-table-wrap">
             <table class="resource-table">
-              <thead><tr><th class="check-cell"></th><th>飞机</th><th>绑定机型</th><th>网络地址</th><th>描述</th><th>运行状态</th><th class="action-cell">操作</th></tr></thead>
+              <thead><tr><th v-if="!props.readOnly" class="check-cell"></th><th>飞机</th><th>绑定机型</th><th>网络地址</th><th>描述</th><th>运行状态</th><th v-if="!props.readOnly" class="action-cell">操作</th></tr></thead>
               <tbody>
                 <tr v-for="aircraft in filteredAircrafts" :key="aircraft.aircraftId">
-                  <td class="check-cell"><a-checkbox :checked="selectedIds.includes(aircraft.aircraftId)" :disabled="aircraft.status === 'online'" @update:checked="toggleSelection(aircraft.aircraftId, $event)" /></td>
+                  <td v-if="!props.readOnly" class="check-cell"><a-checkbox :checked="selectedIds.includes(aircraft.aircraftId)" :disabled="aircraft.status === 'online'" @update:checked="toggleSelection(aircraft.aircraftId, $event)" /></td>
                   <td><strong>{{ aircraft.name || '-' }}</strong><small>{{ aircraft.aircraftId }}</small></td>
                   <td><span class="model-badge">{{ aircraft.modelCode || '未绑定' }}</span></td>
                   <td>{{ aircraft.ipAddr || '-' }}</td>
                   <td class="description-cell" :title="aircraft.description || ''">{{ aircraft.description || '-' }}</td>
                   <td><span :class="['status-badge', aircraft.status]"><i></i>{{ aircraft.status === 'online' ? '在线' : aircraft.status === 'maintenance' ? '维护中' : '离线' }}</span></td>
-                  <td class="action-cell"><a-button type="link" @click="editAircraft(aircraft)">编辑</a-button><a-button type="link" danger :disabled="aircraft.status === 'online'" @click="removeAircraft(aircraft)">删除</a-button></td>
+                  <td v-if="!props.readOnly" class="action-cell"><a-button type="link" @click="editAircraft(aircraft)">编辑</a-button><a-button type="link" danger :disabled="aircraft.status === 'online'" @click="removeAircraft(aircraft)">删除</a-button></td>
                 </tr>
                 <tr v-if="!filteredAircrafts.length"><td colspan="7"><a-empty description="暂无匹配飞机" /></td></tr>
               </tbody>
@@ -153,7 +155,7 @@ onMounted(loadData)
           </div>
         </section>
 
-        <aside class="management-panel form-panel">
+        <aside v-if="!props.readOnly" class="management-panel form-panel">
           <div class="form-heading"><span class="form-icon">{{ editingId ? '✎' : '＋' }}</span><div><h2>{{ editingId ? '编辑飞机' : '新增飞机' }}</h2><p>{{ editingId ? `正在编辑 ${editingId}` : '登记新的飞机资产' }}</p></div></div>
           <div class="form-body">
             <label>飞机 ID <b>*</b></label><a-input v-model:value="form.aircraftId" :disabled="!!editingId" placeholder="例如 UAV-001" />

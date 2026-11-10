@@ -1,7 +1,9 @@
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { checkRouteAircraftCompatibility, getMissionLinkingSummary } from '../utils/routeLinking.js'
-import { getTaskApiBase } from '../utils/taskApi.js'
+import { authFetch, getTaskApiBase } from '../utils/taskApi.js'
+
+const props = defineProps({ readOnly: { type: Boolean, default: false } })
 
 const ROUTE_LIBRARY_STORAGE_KEY = 'missions'
 const apiBase = ref(getTaskApiBase())
@@ -183,7 +185,7 @@ function recalcCompatibility() {
 }
 
 async function request(path, options = {}) {
-  const resp = await fetch(`${apiBase.value}${path}`, {
+  const resp = await authFetch(`${apiBase.value}${path}`, {
     headers: { 'Content-Type': 'application/json' },
     ...options
   })
@@ -380,6 +382,7 @@ onMounted(async () => {
 
       <div class="flex-1 min-h-0 overflow-y-auto p-5 admin-scrollbar">
         <a-alert v-if="errorText" class="mb-4" type="error" show-icon :message="errorText" />
+        <a-alert v-if="props.readOnly" class="mb-4" type="info" show-icon message="当前角色为只读模式，发布、测试运行和 ACK 注入操作已隐藏。" />
 
         <section class="editor-shell mb-5">
           <div class="editor-shell-head">
@@ -389,10 +392,10 @@ onMounted(async () => {
             </div>
             <div class="flex gap-2">
               <a-button size="small" @click="loadRouteLibraryFromLocal">刷新航线库</a-button>
-              <a-button size="small" @click="testRunMission" :disabled="isTestRunDisabled" :loading="loading.dispatch && submittingMode === 'test'">
+              <a-button v-if="!props.readOnly" size="small" @click="testRunMission" :disabled="isTestRunDisabled" :loading="loading.dispatch && submittingMode === 'test'">
                 测试运行
               </a-button>
-              <a-button size="small" type="primary" @click="dispatchMission" :disabled="isPublishDisabled" :loading="loading.dispatch && submittingMode === 'publish'">
+              <a-button v-if="!props.readOnly" size="small" type="primary" @click="dispatchMission" :disabled="isPublishDisabled" :loading="loading.dispatch && submittingMode === 'publish'">
                 发布部署
               </a-button>
             </div>
@@ -494,7 +497,7 @@ onMounted(async () => {
                 <a-input :value="ackForm.correlationId" placeholder="correlationId" @update:value="ackForm.correlationId = $event" />
               </div>
               <div class="flex gap-2">
-                <a-button type="primary" @click="sendAck">注入 ACK(success)</a-button>
+                <a-button v-if="!props.readOnly" type="primary" @click="sendAck">注入 ACK(success)</a-button>
                 <a-button @click="loadReplay" :loading="loading.replay">状态回放</a-button>
               </div>
               <div class="rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-[11px] text-gray-500">

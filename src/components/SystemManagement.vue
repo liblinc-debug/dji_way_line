@@ -1,7 +1,9 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import { message } from 'ant-design-vue'
-import { getTaskApiBase } from '../utils/taskApi.js'
+import { authFetch, getTaskApiBase } from '../utils/taskApi.js'
+
+const props = defineProps({ readOnly: { type: Boolean, default: false } })
 
 const apiBase = ref(getTaskApiBase())
 const loading = ref(false)
@@ -32,7 +34,7 @@ async function loadSettings() {
   loading.value = true
   errorText.value = ''
   try {
-    const response = await fetch(`${getTaskApiBase()}/system/settings`)
+    const response = await authFetch(`${getTaskApiBase()}/system/settings`)
     Object.assign(config, await parseResponse(response))
   } catch (error) {
     errorText.value = `配置读取失败：${error.message}`
@@ -46,7 +48,7 @@ async function saveSettings() {
   errorText.value = ''
   try {
     const currentApiBase = getTaskApiBase()
-    const response = await fetch(`${currentApiBase}/system/settings`, {
+    const response = await authFetch(`${currentApiBase}/system/settings`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(config)
@@ -82,7 +84,7 @@ async function testAPI() {
 async function testMiddleware(type) {
   testing[type] = true
   try {
-    const response = await fetch(`${getTaskApiBase()}/system/connections/test`, {
+    const response = await authFetch(`${getTaskApiBase()}/system/connections/test`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ type, broker: config.mqtt.broker, brokers: config.redpanda.brokers })
@@ -109,6 +111,7 @@ onMounted(loadSettings)
       </div>
 
       <a-alert v-if="errorText" class="mb-4" type="error" show-icon :message="errorText" />
+      <a-alert v-if="props.readOnly" class="mb-4" type="info" show-icon message="当前角色为只读模式，连接测试与配置保存操作已隐藏，敏感密码不予显示。" />
 
       <div class="settings-grid" :class="{ 'is-loading': loading }">
         <section class="setting-card api-card">
@@ -122,7 +125,7 @@ onMounted(loadSettings)
             <a-input v-model:value="apiBase" placeholder="http://127.0.0.1:8090" />
             <div class="connection-result" :class="{ error: results.api && !results.api.ok }"><span>{{ results.api?.detail || '测试时将请求 /health 健康检查接口' }}</span><small v-if="results.api">{{ results.api.testedAt }}</small></div>
           </div>
-          <div class="setting-actions"><a-button :loading="testing.api" @click="testAPI">测试 API 连接</a-button></div>
+          <div v-if="!props.readOnly" class="setting-actions"><a-button :loading="testing.api" @click="testAPI">测试 API 连接</a-button></div>
         </section>
 
         <section class="setting-card">
@@ -140,7 +143,7 @@ onMounted(loadSettings)
             <div class="wide"><label>通信 Topic</label><a-input v-model:value="config.mqtt.topicComm" placeholder="uav/v1/*/comm/report" /></div>
             <div class="connection-result wide" :class="{ error: results.mqtt && !results.mqtt.ok }"><span>{{ results.mqtt?.detail || '由 Server 对 Broker 地址执行 TCP 联通测试' }}</span><small v-if="results.mqtt">{{ results.mqtt.testedAt }}</small></div>
           </div>
-          <div class="setting-actions"><a-button :loading="testing.mqtt" @click="testMiddleware('mqtt')">测试 MQTT 连接</a-button></div>
+          <div v-if="!props.readOnly" class="setting-actions"><a-button :loading="testing.mqtt" @click="testMiddleware('mqtt')">测试 MQTT 连接</a-button></div>
         </section>
 
         <section class="setting-card">
@@ -156,11 +159,11 @@ onMounted(loadSettings)
             <div class="wide"><label>通信 Topic</label><a-input v-model:value="config.redpanda.topicComm" placeholder="uav.aircraft.reports" /></div>
             <div class="connection-result wide" :class="{ error: results.redpanda && !results.redpanda.ok }"><span>{{ results.redpanda?.detail || '由 Server 对首个 Broker 执行 TCP 联通测试' }}</span><small v-if="results.redpanda">{{ results.redpanda.testedAt }}</small></div>
           </div>
-          <div class="setting-actions"><a-button :loading="testing.redpanda" @click="testMiddleware('redpanda')">测试 Redpanda 连接</a-button></div>
+          <div v-if="!props.readOnly" class="setting-actions"><a-button :loading="testing.redpanda" @click="testMiddleware('redpanda')">测试 Redpanda 连接</a-button></div>
         </section>
       </div>
 
-      <div class="save-bar">
+      <div v-if="!props.readOnly" class="save-bar">
         <div><strong>保存系统配置</strong><span>MQTT 与 Redpanda 参数保存后，需重启 Server 以重建连接。</span></div>
         <a-button :loading="loading" @click="loadSettings">恢复已保存配置</a-button>
         <a-button type="primary" size="large" :loading="saving" @click="saveSettings">保存全部配置</a-button>

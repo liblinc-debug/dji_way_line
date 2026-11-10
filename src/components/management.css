@@ -10,6 +10,7 @@
 .summary-card.warning::after { background: rgba(245, 158, 11, .1); }
 .summary-card.accent::after { background: rgba(139, 92, 246, .09); }
 .management-layout { display: grid; grid-template-columns: minmax(620px, 1fr) 318px; gap: 18px; align-items: start; }
+.management-layout.read-only { grid-template-columns: minmax(0, 1fr); }
 .management-panel { overflow: hidden; border: 1px solid #dfe6ef; border-radius: 12px; background: #fff; box-shadow: 0 6px 22px rgba(15, 23, 42, .05); }
 .management-toolbar { min-height: 72px; display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 14px 18px; border-bottom: 1px solid #e8edf3; }
 .management-toolbar h2, .form-heading h2 { margin: 0; color: #182338; font-size: 15px; font-weight: 680; }
