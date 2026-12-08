@@ -9,10 +9,32 @@ const apiBase = ref(getTaskApiBase())
 const loading = ref(false)
 const saving = ref(false)
 const errorText = ref('')
+const defaultDatabase = () => ({
+  type: 'json',
+  sqlite: { path: 'data/uav-task.db', busyTimeoutMs: 5000 },
+  mysql: {
+    host: '', port: 3306, user: '', password: '', database: '', charset: 'utf8mb4',
+    maxOpenConns: 10, maxIdleConns: 5, connMaxLifetimeSeconds: 3600
+  },
+  autoInit: true
+})
+
+const normalizeDatabase = (source) => {
+  const defaults = defaultDatabase()
+  if (!source) return defaults
+  return {
+    type: source.type || 'json',
+    sqlite: { ...defaults.sqlite, ...(source.sqlite || {}) },
+    mysql: { ...defaults.mysql, ...(source.mysql || {}) },
+    autoInit: source.autoInit !== false
+  }
+}
+
 const config = reactive({
   server: {},
   client: {},
   storage: {},
+  database: defaultDatabase(),
   mqtt: { broker: '', clientId: '', username: '', password: '', topicPrefix: 'uav', topicComm: '' },
   mavlink: {},
   redpanda: { brokers: '', topicTelemetry: '', topicComm: '', topicState: '' },
@@ -21,8 +43,25 @@ const config = reactive({
 })
 const testing = reactive({ api: false, mqtt: false, redpanda: false })
 const results = reactive({ api: null, mqtt: null, redpanda: null })
+const databaseStatus = ref(null)
+const databaseTesting = ref(false)
+const databaseInitializing = ref(false)
+const importJsonData = ref(true)
+const databaseResult = reactive({ ok: null, detail: '', testedAt: '' })
+const kindLabels = {
+  models: '机型', aircrafts: '飞机', dispatches: '派发', dispatch_events: '派发事件',
+  waylines: '航线', roles: '角色', users: '用户', audit_logs: '审计日志', conversations: 'AI 会话'
+}
 
 const allConnected = computed(() => ['api', 'mqtt', 'redpanda'].every((type) => results[type]?.ok))
+const databaseState = computed(() => {
+  const active = databaseStatus.value?.active
+  if (!active?.type) return { label: '未知', className: 'idle' }
+  if (databaseStatus.value?.activeError) return { label: '运行异常', className: 'failed' }
+  if (active.type !== config.database.type) return { label: '待重启生效', className: 'idle' }
+  return { label: `${active.type} 运行中`, className: 'success' }
+})
+const kindLabel = (kind) => kindLabels[kind] || kind
 
 async function parseResponse(response) {
   const data = await response.json().catch(() => ({}))
@@ -35,7 +74,9 @@ async function loadSettings() {
   errorText.value = ''
   try {
     const response = await authFetch(`${getTaskApiBase()}/system/settings`)
-    Object.assign(config, await parseResponse(response))
+    const data = await parseResponse(response)
+    Object.assign(config, data)
+    config.database = normalizeDatabase(config.database)
   } catch (error) {
     errorText.value = `配置读取失败：${error.message}`
   } finally {
@@ -99,7 +140,71 @@ async function testMiddleware(type) {
   }
 }
 
-onMounted(loadSettings)
+function setDatabaseResult(ok, detail) {
+  databaseResult.ok = ok
+  databaseResult.detail = detail
+  databaseResult.testedAt = new Date().toLocaleTimeString()
+}
+
+async function loadDatabaseStatus() {
+  try {
+    const response = await authFetch(`${getTaskApiBase()}/system/database`)
+    databaseStatus.value = await parseResponse(response)
+  } catch (error) {
+    databaseStatus.value = { error: error.message, activeError: error.message }
+  }
+}
+
+async function testDatabase() {
+  databaseTesting.value = true
+  try {
+    const response = await authFetch(`${getTaskApiBase()}/system/database/test`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ database: config.database })
+    })
+    const data = await response.json().catch(() => ({}))
+    if (!response.ok || !data.ok) throw new Error(data.error || `HTTP ${response.status}`)
+    const version = data.version ? ` · ${data.version}` : ''
+    setDatabaseResult(true, `${data.target} 可连接 · ${data.latencyMs} ms${version}`)
+  } catch (error) {
+    setDatabaseResult(false, error.message)
+  } finally {
+    databaseTesting.value = false
+  }
+}
+
+async function initDatabase() {
+  databaseInitializing.value = true
+  try {
+    const response = await authFetch(`${getTaskApiBase()}/system/database/init`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ database: config.database, importJson: importJsonData.value })
+    })
+    const data = await parseResponse(response)
+    const report = data.report || {}
+    const imported = Object.entries(report.imported || {})
+      .filter(([, count]) => count > 0)
+      .map(([kind, count]) => `${kindLabel(kind)} ${count}`)
+      .join('，')
+    const seedText = report.seeded ? '默认角色/管理员已写入' : '默认角色/管理员已存在'
+    const importText = imported ? `；已导入 ${imported}` : ''
+    message.success(data.message || '数据库初始化完成')
+    setDatabaseResult(true, `初始化完成 · ${seedText}${importText}`)
+    await loadDatabaseStatus()
+  } catch (error) {
+    setDatabaseResult(false, `初始化失败：${error.message}`)
+    errorText.value = `数据库初始化失败：${error.message}`
+  } finally {
+    databaseInitializing.value = false
+  }
+}
+
+onMounted(() => {
+  loadSettings()
+  loadDatabaseStatus()
+})
 </script>
 
 <template>
@@ -161,10 +266,83 @@ onMounted(loadSettings)
           </div>
           <div v-if="!props.readOnly" class="setting-actions"><a-button :loading="testing.redpanda" @click="testMiddleware('redpanda')">测试 Redpanda 连接</a-button></div>
         </section>
+
+        <section class="setting-card database-card">
+          <div class="setting-head">
+            <div class="setting-icon database">DB</div>
+            <div><h3>数据库连接与持久化</h3><p>JSON 文件 / SQLite / MySQL · 切换后需重启 Server</p></div>
+            <span :class="['test-state', databaseState.className]">{{ databaseState.label }}</span>
+          </div>
+          <div class="setting-body">
+            <div class="database-form-row">
+              <div class="field">
+                <label>数据库类型</label>
+                <a-select v-model:value="config.database.type">
+                  <a-select-option value="json">JSON 文件（默认，沿用现有数据）</a-select-option>
+                  <a-select-option value="sqlite">SQLite 文件数据库</a-select-option>
+                  <a-select-option value="mysql">MySQL 数据库</a-select-option>
+                </a-select>
+              </div>
+              <div class="field">
+                <label>启动时自动初始化</label>
+                <a-switch v-model:checked="config.database.autoInit" />
+                <small>关系库首次启动时自动建表并创建默认角色与管理员账号</small>
+              </div>
+            </div>
+
+            <div v-if="config.database.type === 'json'" class="database-hint">
+              JSON 模式继续使用 <code>storage.catalogFile / dispatchFile / waylineFile / accessFile / auditFile</code>
+              指定的快照文件，现有部署无需迁移。AI 会话仍由 <code>AI_STATE_FILE</code> 指定，默认 <code>data/ai-conversations.json</code>。
+            </div>
+
+            <div v-else-if="config.database.type === 'sqlite'" class="database-grid">
+              <div class="field wide"><label>SQLite 文件路径</label><a-input v-model:value="config.database.sqlite.path" placeholder="data/uav-task.db" /></div>
+              <div class="field"><label>Busy Timeout（毫秒）</label><a-input-number v-model:value="config.database.sqlite.busyTimeoutMs" :min="100" :step="100" class="w-full" /></div>
+            </div>
+
+            <div v-else-if="config.database.type === 'mysql'" class="database-grid">
+              <div class="field"><label>主机</label><a-input v-model:value="config.database.mysql.host" placeholder="127.0.0.1" /></div>
+              <div class="field"><label>端口</label><a-input-number v-model:value="config.database.mysql.port" :min="1" :max="65535" class="w-full" /></div>
+              <div class="field"><label>用户名</label><a-input v-model:value="config.database.mysql.user" /></div>
+              <div class="field"><label>密码</label><a-input-password v-model:value="config.database.mysql.password" :placeholder="databaseStatus?.passwordSet ? '留空表示保持已保存密码' : '请输入密码'" /></div>
+              <div class="field"><label>数据库名</label><a-input v-model:value="config.database.mysql.database" placeholder="uav_task" /></div>
+              <div class="field"><label>字符集</label><a-input v-model:value="config.database.mysql.charset" placeholder="utf8mb4" /></div>
+              <div class="field"><label>最大连接数</label><a-input-number v-model:value="config.database.mysql.maxOpenConns" :min="1" class="w-full" /></div>
+              <div class="field"><label>最大空闲连接</label><a-input-number v-model:value="config.database.mysql.maxIdleConns" :min="0" class="w-full" /></div>
+              <div class="field wide"><label>连接最大存活（秒）</label><a-input-number v-model:value="config.database.mysql.connMaxLifetimeSeconds" :min="60" :step="60" class="w-full" /></div>
+            </div>
+
+            <div class="database-status-panel">
+              <div v-if="databaseStatus?.active" class="database-active-line">
+                <span>当前运行：<b>{{ databaseStatus.active.type }}</b></span>
+                <span>目标：<code>{{ databaseStatus.active.target || databaseStatus.configuredTarget }}</code></span>
+                <span v-if="databaseStatus.active.version">版本：{{ databaseStatus.active.version }}</span>
+                <span v-if="databaseStatus.schemaVersion">Schema：v{{ databaseStatus.schemaVersion }}</span>
+                <span v-if="databaseStatus.passwordSet">MySQL 密码：已设置</span>
+              </div>
+              <div v-if="databaseStatus?.active?.counts?.length" class="database-counts">
+                <span v-for="item in databaseStatus.active.counts" :key="item.kind">{{ kindLabel(item.kind) }}: {{ item.count }}</span>
+              </div>
+              <div v-if="databaseStatus?.activeError" class="database-error">{{ databaseStatus.activeError }}</div>
+              <div v-else-if="!databaseStatus" class="database-hint">正在读取数据库运行状态...</div>
+            </div>
+
+            <div class="connection-result" :class="{ error: databaseResult.ok === false }">
+              <span>{{ databaseResult.detail || '修改参数后先保存配置，再测试/初始化；重启 Server 后生效。切换数据库类型不会自动搬运历史数据。' }}</span>
+              <small v-if="databaseResult.testedAt">{{ databaseResult.testedAt }}</small>
+            </div>
+          </div>
+          <div v-if="!props.readOnly" class="setting-actions database-actions">
+            <a-checkbox v-model:checked="importJsonData">初始化时导入现有 JSON 数据</a-checkbox>
+            <span class="action-spacer"></span>
+            <a-button :loading="databaseTesting" @click="testDatabase">测试数据库连接</a-button>
+            <a-button type="primary" :loading="databaseInitializing" @click="initDatabase">初始化数据库</a-button>
+          </div>
+        </section>
       </div>
 
       <div v-if="!props.readOnly" class="save-bar">
-        <div><strong>保存系统配置</strong><span>MQTT 与 Redpanda 参数保存后，需重启 Server 以重建连接。</span></div>
+        <div><strong>保存系统配置</strong><span>MQTT、Redpanda 与数据库配置保存后，需重启 Server 以生效。</span></div>
         <a-button :loading="loading" @click="loadSettings">恢复已保存配置</a-button>
         <a-button type="primary" size="large" :loading="saving" @click="saveSettings">保存全部配置</a-button>
       </div>
@@ -181,13 +359,30 @@ onMounted(loadSettings)
 .settings-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; transition: opacity .2s; }.settings-grid.is-loading { opacity: .5; pointer-events: none; }.api-card { grid-column: 1 / -1; }
 .setting-card { display: flex; flex-direction: column; overflow: hidden; border: 1px solid #dfe6ef; border-radius: 12px; background: #fff; box-shadow: 0 6px 22px rgba(15,23,42,.05); }
 .setting-head { display: grid; grid-template-columns: 38px 1fr auto; align-items: center; gap: 11px; padding: 15px 17px; border-bottom: 1px solid #e7ecf2; background: #fafbfd; }.setting-head h3 { margin: 0; color: #1b273b; font-size: 14px; }.setting-head p { margin: 2px 0 0; color: #909bad; font-size: 10px; }
-.setting-icon { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 10px; font-size: 10px; font-weight: 800; letter-spacing: .04em; }.setting-icon.api { color: #2866d2; background: #e9f1ff; }.setting-icon.mqtt { color: #7c4bc4; background: #f1eaff; }.setting-icon.redpanda { color: #d45a38; background: #fff0eb; }
+.setting-icon { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 10px; font-size: 10px; font-weight: 800; letter-spacing: .04em; }.setting-icon.api { color: #2866d2; background: #e9f1ff; }.setting-icon.mqtt { color: #7c4bc4; background: #f1eaff; }.setting-icon.redpanda { color: #d45a38; background: #fff0eb; }.setting-icon.database { color: #0f8a72; background: #e4f7f1; }
+.database-card { grid-column: 1 / -1; }
+.database-form-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
+.database-form-row .field, .database-grid .field { display: flex; flex-direction: column; gap: 6px; }
+.database-form-row label, .database-grid label { margin: 0; }
+.database-form-row small { color: #98a2b1; font-size: 10px; line-height: 1.6; }
+.database-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
+.database-grid .wide { grid-column: 1 / -1; }
+.database-hint { padding: 10px 12px; border-radius: 8px; color: #5f6e81; font-size: 11px; line-height: 1.75; background: #f5f8fc; }
+.database-hint code { color: #3f5f7a; font-size: 10px; }
+.database-status-panel { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid #e5ebf2; border-radius: 8px; background: #fafcfe; }
+.database-active-line { display: flex; flex-wrap: wrap; gap: 5px 20px; color: #6d7b8e; font-size: 10px; }
+.database-active-line b { color: #0f8a72; }
+.database-active-line code { color: #3f5f7a; }
+.database-counts { display: flex; flex-wrap: wrap; gap: 5px 14px; color: #7b8899; font-size: 10px; }
+.database-error { color: #c2413a; font-size: 10px; }
+.database-actions { align-items: center; gap: 10px; }
+.database-actions .action-spacer { flex: 1; }
 .test-state { padding: 4px 8px; border-radius: 999px; font-size: 9px; }.test-state.idle { color: #7e8999; background: #edf0f4; }.test-state.success { color: #067957; background: #e6f8f1; }.test-state.failed { color: #c2413a; background: #fff0ee; }
 .setting-body { flex: 1; display: flex; flex-direction: column; gap: 8px; padding: 16px 17px; }.setting-body.two-column { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; }.setting-body .wide { grid-column: 1 / -1; }.setting-body label { margin-top: 2px; color: #657287; font-size: 10px; font-weight: 650; }
 .connection-result { min-height: 31px; display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 5px; padding: 6px 9px; border-radius: 7px; color: #657d70; font-size: 10px; background: #f0f8f5; }.connection-result.error { color: #b84a43; background: #fff2f0; }.connection-result small { flex: none; color: #9aa5b5; }
 .setting-actions { display: flex; justify-content: flex-end; padding: 11px 17px; border-top: 1px solid #edf0f4; background: #fafbfd; }
 .save-bar { position: sticky; bottom: -22px; z-index: 4; display: flex; align-items: center; gap: 10px; margin-top: 18px; padding: 14px 18px; border: 1px solid #dbe3ee; border-radius: 12px 12px 0 0; background: rgba(255,255,255,.95); box-shadow: 0 -7px 25px rgba(15,23,42,.08); backdrop-filter: blur(12px); }.save-bar div { min-width: 0; flex: 1; }.save-bar strong { display: block; color: #27344a; font-size: 12px; }.save-bar span { color: #8a96a8; font-size: 10px; }
 :deep(.ant-input), :deep(.ant-input-affix-wrapper), :deep(.ant-btn) { border-radius: 8px; }
-@media (max-width: 1000px) { .settings-grid { grid-template-columns: 1fr; }.api-card { grid-column: auto; } }
-@media (max-width: 700px) { .system-scroll { padding: 12px; }.system-intro, .save-bar { align-items: flex-start; flex-direction: column; }.setting-body.two-column { grid-template-columns: 1fr; }.setting-body .wide { grid-column: auto; }.save-bar { bottom: -12px; } }
+@media (max-width: 1000px) { .settings-grid { grid-template-columns: 1fr; }.api-card, .database-card { grid-column: auto; } }
+@media (max-width: 700px) { .system-scroll { padding: 12px; }.system-intro, .save-bar { align-items: flex-start; flex-direction: column; }.setting-body.two-column { grid-template-columns: 1fr; }.setting-body .wide { grid-column: auto; }.database-form-row, .database-grid { grid-template-columns: 1fr; }.database-grid .wide { grid-column: auto; }.database-actions { flex-wrap: wrap; }.database-actions .action-spacer { display: none; }.save-bar { bottom: -12px; } }
 </style>

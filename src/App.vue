@@ -300,7 +300,7 @@ onBeforeUnmount(() => {
 
       <div class="sidebar-footer">
         <span class="version-dot"></span>
-        <div><strong>Platform 1.7</strong><small>Server + Client 架构</small></div>
+        <div><strong>Platform 1.8</strong><small>Server + Client 架构</small></div>
         <button
           class="sidebar-toggle"
           type="button"
