@@ -194,8 +194,15 @@ async function initDatabase() {
     setDatabaseResult(true, `初始化完成 · ${seedText}${importText}`)
     await loadDatabaseStatus()
   } catch (error) {
-    setDatabaseResult(false, `初始化失败：${error.message}`)
-    errorText.value = `数据库初始化失败：${error.message}`
+    const gatewayDown = /Server API unavailable|socket hang up|502/i.test(error.message || '')
+    const detail = gatewayDown
+      ? '连接在响应前被中断（后端可能仍在执行初始化）。已自动刷新状态，请确认表是否已建好后再决定是否重试。'
+      : error.message
+    setDatabaseResult(false, `初始化失败：${detail}`)
+    errorText.value = `数据库初始化失败：${detail}`
+    // The server may have finished the work after the client lost the
+    // connection, so re-read the real state instead of leaving a stale view.
+    if (gatewayDown) await loadDatabaseStatus()
   } finally {
     databaseInitializing.value = false
   }
@@ -323,6 +330,9 @@ onMounted(() => {
               <div v-if="databaseStatus?.active?.counts?.length" class="database-counts">
                 <span v-for="item in databaseStatus.active.counts" :key="item.kind">{{ kindLabel(item.kind) }}: {{ item.count }}</span>
               </div>
+              <div v-if="databaseStatus?.active && databaseStatus.active.type !== 'json'" class="database-tables">
+                分表存储：用户 / 角色 / 机型 / 无人机 / 航线 / 航点 / 派发 / 派发事件 / 审计日志 / AI 会话
+              </div>
               <div v-if="databaseStatus?.activeError" class="database-error">{{ databaseStatus.activeError }}</div>
               <div v-else-if="!databaseStatus" class="database-hint">正在读取数据库运行状态...</div>
             </div>
@@ -337,6 +347,9 @@ onMounted(() => {
             <span class="action-spacer"></span>
             <a-button :loading="databaseTesting" @click="testDatabase">测试数据库连接</a-button>
             <a-button type="primary" :loading="databaseInitializing" @click="initDatabase">初始化数据库</a-button>
+          </div>
+          <div v-if="!props.readOnly" class="database-hint database-init-hint">
+            初始化会建表、写入默认角色/管理员，并（可选）导入现有 JSON 数据；远端 MySQL 通常需要数秒到数十秒，请保持页面打开，不要重复点击。
           </div>
         </section>
       </div>
@@ -374,9 +387,11 @@ onMounted(() => {
 .database-active-line b { color: #0f8a72; }
 .database-active-line code { color: #3f5f7a; }
 .database-counts { display: flex; flex-wrap: wrap; gap: 5px 14px; color: #7b8899; font-size: 10px; }
+.database-tables { color: #97a2b1; font-size: 10px; }
 .database-error { color: #c2413a; font-size: 10px; }
 .database-actions { align-items: center; gap: 10px; }
 .database-actions .action-spacer { flex: 1; }
+.database-init-hint { margin-top: 8px; color: #7b8899; background: #fafcff; border: 1px dashed #dfe7f2; }
 .test-state { padding: 4px 8px; border-radius: 999px; font-size: 9px; }.test-state.idle { color: #7e8999; background: #edf0f4; }.test-state.success { color: #067957; background: #e6f8f1; }.test-state.failed { color: #c2413a; background: #fff0ee; }
 .setting-body { flex: 1; display: flex; flex-direction: column; gap: 8px; padding: 16px 17px; }.setting-body.two-column { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; }.setting-body .wide { grid-column: 1 / -1; }.setting-body label { margin-top: 2px; color: #657287; font-size: 10px; font-weight: 650; }
 .connection-result { min-height: 31px; display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 5px; padding: 6px 9px; border-radius: 7px; color: #657d70; font-size: 10px; background: #f0f8f5; }.connection-result.error { color: #b84a43; background: #fff2f0; }.connection-result small { flex: none; color: #9aa5b5; }
