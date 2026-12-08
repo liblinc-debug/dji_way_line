@@ -58,10 +58,14 @@ const databaseState = computed(() => {
   const active = databaseStatus.value?.active
   if (!active?.type) return { label: '未知', className: 'idle' }
   if (databaseStatus.value?.activeError) return { label: '运行异常', className: 'failed' }
-  if (active.type !== config.database.type) return { label: '待重启生效', className: 'idle' }
+  if (active.type !== config.database.type) return { label: `待重启（当前 ${active.type}）`, className: 'idle' }
   return { label: `${active.type} 运行中`, className: 'success' }
 })
 const kindLabel = (kind) => kindLabels[kind] || kind
+const databaseMismatch = computed(() => {
+  const activeType = databaseStatus.value?.active?.type
+  return !!activeType && activeType !== config.database.type
+})
 
 async function parseResponse(response) {
   const data = await response.json().catch(() => ({}))
@@ -96,7 +100,8 @@ async function saveSettings() {
     })
     const data = await parseResponse(response)
     localStorage.setItem('uav_task_api_base', apiBase.value.trim().replace(/\/$/, ''))
-    message.success(data.restartRequired ? '配置已保存，中间件配置将在重启 Server 后生效' : '配置已保存')
+    message.success(data.restartRequired ? '配置已保存，数据库与中间件配置将在重启 Server 后生效' : '配置已保存')
+    await loadDatabaseStatus()
   } catch (error) {
     errorText.value = `配置保存失败：${error.message}`
   } finally {
@@ -191,7 +196,10 @@ async function initDatabase() {
     const seedText = report.seeded ? '默认角色/管理员已写入' : '默认角色/管理员已存在'
     const importText = imported ? `；已导入 ${imported}` : ''
     message.success(data.message || '数据库初始化完成')
-    setDatabaseResult(true, `初始化完成 · ${seedText}${importText}`)
+    setDatabaseResult(true, `${data.message || '初始化完成'} · ${seedText}${importText}`)
+    // init now persists the connection settings; only re-read the saved config
+    // when it actually changed, otherwise the form would lose unsaved edits.
+    if (data.configSaved) await loadSettings()
     await loadDatabaseStatus()
   } catch (error) {
     const gatewayDown = /Server API unavailable|socket hang up|502/i.test(error.message || '')
@@ -326,6 +334,12 @@ onMounted(() => {
                 <span v-if="databaseStatus.active.version">版本：{{ databaseStatus.active.version }}</span>
                 <span v-if="databaseStatus.schemaVersion">Schema：v{{ databaseStatus.schemaVersion }}</span>
                 <span v-if="databaseStatus.passwordSet">MySQL 密码：已设置</span>
+                <span v-if="databaseStatus.saved">已保存配置：<b>{{ databaseStatus.saved.type }}</b> <code>{{ databaseStatus.saved.target }}</code></span>
+              </div>
+              <div v-if="databaseMismatch" class="database-mismatch">
+                <b>数据源尚未切换：</b>当前进程仍从 <code>{{ databaseStatus.active.type }}</code> 读取业务数据，
+                <code>{{ config.database.type }}</code> 表中的数据不会在界面上显示。测试连接与初始化只操作目标库，
+                不会切换正在运行的数据源；请保存配置后<b>重启 Server</b> 生效。
               </div>
               <div v-if="databaseStatus?.active?.counts?.length" class="database-counts">
                 <span v-for="item in databaseStatus.active.counts" :key="item.kind">{{ kindLabel(item.kind) }}: {{ item.count }}</span>
@@ -389,6 +403,8 @@ onMounted(() => {
 .database-counts { display: flex; flex-wrap: wrap; gap: 5px 14px; color: #7b8899; font-size: 10px; }
 .database-tables { color: #97a2b1; font-size: 10px; }
 .database-error { color: #c2413a; font-size: 10px; }
+.database-mismatch { padding: 9px 11px; border: 1px solid #f0c98a; border-left: 3px solid #e39a2d; border-radius: 7px; color: #8a5a15; font-size: 11px; line-height: 1.7; background: #fff8ea; }
+.database-mismatch b { color: #a05c09; }.database-mismatch code { color: #8a5a15; font-size: 10px; }
 .database-actions { align-items: center; gap: 10px; }
 .database-actions .action-spacer { flex: 1; }
 .database-init-hint { margin-top: 8px; color: #7b8899; background: #fafcff; border: 1px dashed #dfe7f2; }
