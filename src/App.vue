@@ -200,102 +200,104 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <div class="nav-section-label">核心工作台</div>
-      <nav class="platform-nav" aria-label="平台主导航">
-        <button :class="['platform-nav-item', { active: currentView === 'home' }]" title="平台首页" @click="switchView('home')">
-          <span class="nav-icon">
-            <svg viewBox="0 0 24 24" fill="none"><path d="m4 10 8-6 8 6v9.5H4V10Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M9 19.5v-6h6v6" stroke="currentColor" stroke-width="1.7"/></svg>
-          </span>
-          <span class="nav-copy">
-            <strong>平台首页</strong>
-            <small>平台能力与任务流程</small>
-          </span>
-          <span class="nav-arrow">›</span>
-        </button>
+      <div class="sidebar-scroll">
+        <div class="nav-section-label">核心工作台</div>
+        <nav class="platform-nav" aria-label="平台主导航">
+          <button :class="['platform-nav-item', { active: currentView === 'home' }]" title="平台首页" @click="switchView('home')">
+            <span class="nav-icon">
+              <svg viewBox="0 0 24 24" fill="none"><path d="m4 10 8-6 8 6v9.5H4V10Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M9 19.5v-6h6v6" stroke="currentColor" stroke-width="1.7"/></svg>
+            </span>
+            <span class="nav-copy">
+              <strong>平台首页</strong>
+              <small>平台能力与任务流程</small>
+            </span>
+            <span class="nav-arrow">›</span>
+          </button>
 
-        <button v-if="allowedResources.has('planner')" :class="['platform-nav-item', { active: currentView === 'planner' }]" title="航线规划" @click="switchView('planner')">
-          <span class="nav-icon">
-            <svg viewBox="0 0 24 24" fill="none"><path d="M4 6.5 9 4l6 2.5L20 4v14l-5 2.5L9 18l-5 2V6.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M9 4v14m6-11.5v14" stroke="currentColor" stroke-width="1.7"/></svg>
-          </span>
-          <span class="nav-copy">
-            <strong>航线规划</strong>
-            <small>设计与管理航点任务</small>
-          </span>
-          <span class="nav-arrow">›</span>
-        </button>
+          <button v-if="allowedResources.has('planner')" :class="['platform-nav-item', { active: currentView === 'planner' }]" title="航线规划" @click="switchView('planner')">
+            <span class="nav-icon">
+              <svg viewBox="0 0 24 24" fill="none"><path d="M4 6.5 9 4l6 2.5L20 4v14l-5 2.5L9 18l-5 2V6.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M9 4v14m6-11.5v14" stroke="currentColor" stroke-width="1.7"/></svg>
+            </span>
+            <span class="nav-copy">
+              <strong>航线规划</strong>
+              <small>设计与管理航点任务</small>
+            </span>
+            <span class="nav-arrow">›</span>
+          </button>
 
-        <button v-if="allowedResources.has('admin')" :class="['platform-nav-item', { active: currentView === 'admin' }]" title="任务运营中心" @click="switchView('admin')">
-          <span class="nav-icon">
-            <svg viewBox="0 0 24 24" fill="none"><path d="M5 19V9m7 10V5m7 14v-7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M3.5 19.5h17" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-          </span>
-          <span class="nav-copy">
-            <strong>任务运营中心</strong>
-            <small>发布、执行与状态回放</small>
-          </span>
-          <span class="nav-arrow">›</span>
-        </button>
-      </nav>
+          <button v-if="allowedResources.has('admin')" :class="['platform-nav-item', { active: currentView === 'admin' }]" title="任务运营中心" @click="switchView('admin')">
+            <span class="nav-icon">
+              <svg viewBox="0 0 24 24" fill="none"><path d="M5 19V9m7 10V5m7 14v-7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M3.5 19.5h17" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            </span>
+            <span class="nav-copy">
+              <strong>任务运营中心</strong>
+              <small>发布、执行与状态回放</small>
+            </span>
+            <span class="nav-arrow">›</span>
+          </button>
+        </nav>
 
-      <div class="nav-section-label resource-label">资源管理</div>
-      <nav class="platform-nav" aria-label="资源管理导航">
-        <button v-if="allowedResources.has('aircraft')" :class="['platform-nav-item', { active: currentView === 'aircraft' }]" title="飞机管理" @click="switchView('aircraft')">
-          <span class="nav-icon">
-            <svg viewBox="0 0 24 24" fill="none"><path d="m3.5 13 6-2 2.5-6.5 2.5 6.5 6 2-6 2.2L12 20l-2.5-4.8-6-2.2Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M8 8 5.5 6.5M16 8l2.5-1.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
-          </span>
-          <span class="nav-copy">
-            <strong>飞机管理</strong>
-            <small>资产、机型与运行状态</small>
-          </span>
-          <span class="nav-arrow">›</span>
-        </button>
+        <div class="nav-section-label resource-label">资源管理</div>
+        <nav class="platform-nav" aria-label="资源管理导航">
+          <button v-if="allowedResources.has('aircraft')" :class="['platform-nav-item', { active: currentView === 'aircraft' }]" title="飞机管理" @click="switchView('aircraft')">
+            <span class="nav-icon">
+              <svg viewBox="0 0 24 24" fill="none"><path d="m3.5 13 6-2 2.5-6.5 2.5 6.5 6 2-6 2.2L12 20l-2.5-4.8-6-2.2Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M8 8 5.5 6.5M16 8l2.5-1.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+            </span>
+            <span class="nav-copy">
+              <strong>飞机管理</strong>
+              <small>资产、机型与运行状态</small>
+            </span>
+            <span class="nav-arrow">›</span>
+          </button>
 
-        <button v-if="allowedResources.has('models')" :class="['platform-nav-item', { active: currentView === 'models' }]" title="机型管理" @click="switchView('models')">
-          <span class="nav-icon">
-            <svg viewBox="0 0 24 24" fill="none"><path d="M12 3.5 20 8v8l-8 4.5L4 16V8l8-4.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m4.5 8.2 7.5 4.3 7.5-4.3M12 12.5v8" stroke="currentColor" stroke-width="1.7"/></svg>
-          </span>
-          <span class="nav-copy">
-            <strong>机型管理</strong>
-            <small>机型档案与能力模板</small>
-          </span>
-          <span class="nav-arrow">›</span>
-        </button>
-      </nav>
+          <button v-if="allowedResources.has('models')" :class="['platform-nav-item', { active: currentView === 'models' }]" title="机型管理" @click="switchView('models')">
+            <span class="nav-icon">
+              <svg viewBox="0 0 24 24" fill="none"><path d="M12 3.5 20 8v8l-8 4.5L4 16V8l8-4.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m4.5 8.2 7.5 4.3 7.5-4.3M12 12.5v8" stroke="currentColor" stroke-width="1.7"/></svg>
+            </span>
+            <span class="nav-copy">
+              <strong>机型管理</strong>
+              <small>机型档案与能力模板</small>
+            </span>
+            <span class="nav-arrow">›</span>
+          </button>
+        </nav>
 
-      <div class="nav-section-label system-label">平台设置</div>
-      <nav class="platform-nav" aria-label="系统管理导航">
-        <button v-if="allowedResources.has('system')" :class="['platform-nav-item', { active: currentView === 'system' }]" title="系统管理" @click="switchView('system')">
-          <span class="nav-icon">
-            <svg viewBox="0 0 24 24" fill="none"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z" stroke="currentColor" stroke-width="1.7"/><path d="m19 13.5 1.5 1.2-1.7 3-1.9-.7a7.5 7.5 0 0 1-2.1 1.2l-.3 2h-3.4l-.4-2a7 7 0 0 1-2-1.2l-1.9.7-1.7-3 1.5-1.2a7 7 0 0 1 0-2.5L5.1 9.8l1.7-3 1.9.7a7 7 0 0 1 2-1.2l.4-2h3.4l.3 2a7.5 7.5 0 0 1 2.1 1.2l1.9-.7 1.7 3L19 11a7 7 0 0 1 0 2.5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
-          </span>
-          <span class="nav-copy">
-            <strong>系统管理</strong>
-            <small>服务连接与中间件配置</small>
-          </span>
-          <span class="nav-arrow">›</span>
-        </button>
+        <div class="nav-section-label system-label">平台设置</div>
+        <nav class="platform-nav" aria-label="系统管理导航">
+          <button v-if="allowedResources.has('system')" :class="['platform-nav-item', { active: currentView === 'system' }]" title="系统管理" @click="switchView('system')">
+            <span class="nav-icon">
+              <svg viewBox="0 0 24 24" fill="none"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z" stroke="currentColor" stroke-width="1.7"/><path d="m19 13.5 1.5 1.2-1.7 3-1.9-.7a7.5 7.5 0 0 1-2.1 1.2l-.3 2h-3.4l-.4-2a7 7 0 0 1-2-1.2l-1.9.7-1.7-3 1.5-1.2a7 7 0 0 1 0-2.5L5.1 9.8l1.7-3 1.9.7a7 7 0 0 1 2-1.2l.4-2h3.4l.3 2a7.5 7.5 0 0 1 2.1 1.2l1.9-.7 1.7 3L19 11a7 7 0 0 1 0 2.5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+            </span>
+            <span class="nav-copy">
+              <strong>系统管理</strong>
+              <small>服务连接与中间件配置</small>
+            </span>
+            <span class="nav-arrow">›</span>
+          </button>
 
-        <button v-if="allowedResources.has('users')" :class="['platform-nav-item', { active: currentView === 'users' }]" title="人员管理" @click="switchView('users')">
-          <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none"><circle cx="9" cy="8" r="3" stroke="currentColor" stroke-width="1.7"/><path d="M3.5 19c.5-4 2.2-6 5.5-6s5 2 5.5 6M16 9h5m-2.5-2.5v5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
-          <span class="nav-copy"><strong>人员管理</strong><small>账号、密码与角色分配</small></span><span class="nav-arrow">›</span>
-        </button>
+          <button v-if="allowedResources.has('users')" :class="['platform-nav-item', { active: currentView === 'users' }]" title="人员管理" @click="switchView('users')">
+            <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none"><circle cx="9" cy="8" r="3" stroke="currentColor" stroke-width="1.7"/><path d="M3.5 19c.5-4 2.2-6 5.5-6s5 2 5.5 6M16 9h5m-2.5-2.5v5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
+            <span class="nav-copy"><strong>人员管理</strong><small>账号、密码与角色分配</small></span><span class="nav-arrow">›</span>
+          </button>
 
-        <button v-if="allowedResources.has('roles')" :class="['platform-nav-item', { active: currentView === 'roles' }]" title="角色管理" @click="switchView('roles')">
-          <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3.5 19 6v5c0 4.3-2.4 7.5-7 9.5C7.4 18.5 5 15.3 5 11V6l7-2.5Z" stroke="currentColor" stroke-width="1.7"/><path d="m9 12 2 2 4-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
-          <span class="nav-copy"><strong>角色管理</strong><small>类别与菜单资源权限</small></span><span class="nav-arrow">›</span>
-        </button>
+          <button v-if="allowedResources.has('roles')" :class="['platform-nav-item', { active: currentView === 'roles' }]" title="角色管理" @click="switchView('roles')">
+            <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3.5 19 6v5c0 4.3-2.4 7.5-7 9.5C7.4 18.5 5 15.3 5 11V6l7-2.5Z" stroke="currentColor" stroke-width="1.7"/><path d="m9 12 2 2 4-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            <span class="nav-copy"><strong>角色管理</strong><small>类别与菜单资源权限</small></span><span class="nav-arrow">›</span>
+          </button>
 
-        <button v-if="allowedResources.has('logs')" :class="['platform-nav-item', { active: currentView === 'logs' }]" title="日志管理" @click="switchView('logs')">
-          <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none"><path d="M6 3.5h9l3 3V20H6V3.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M15 3.5V7h3M9 11h6m-6 3h6m-6 3h4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
-          <span class="nav-copy"><strong>日志管理</strong><small>登录、权限与业务审计</small></span><span class="nav-arrow">›</span>
-        </button>
-      </nav>
+          <button v-if="allowedResources.has('logs')" :class="['platform-nav-item', { active: currentView === 'logs' }]" title="日志管理" @click="switchView('logs')">
+            <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none"><path d="M6 3.5h9l3 3V20H6V3.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M15 3.5V7h3M9 11h6m-6 3h6m-6 3h4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
+            <span class="nav-copy"><strong>日志管理</strong><small>登录、权限与业务审计</small></span><span class="nav-arrow">›</span>
+          </button>
+        </nav>
 
-      <div class="workflow-card">
-        <div class="workflow-title">任务闭环</div>
-        <div class="workflow-flow">
-          <span>规划</span><i></i><span>发布</span><i></i><span>执行</span><i></i><span>回放</span>
+        <div class="workflow-card">
+          <div class="workflow-title">任务闭环</div>
+          <div class="workflow-flow">
+            <span>规划</span><i></i><span>发布</span><i></i><span>执行</span><i></i><span>回放</span>
+          </div>
+          <p>Server 与机载 Client 通过 MQTT / Redpanda 协同。</p>
         </div>
-        <p>Server 与机载 Client 通过 MQTT / Redpanda 协同。</p>
       </div>
 
       <div class="sidebar-footer">

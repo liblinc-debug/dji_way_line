@@ -45,13 +45,14 @@ textarea {
 }
 
 .platform-sidebar {
+  --sidebar-pad-x: 14px;
   position: relative;
   z-index: 30;
   width: 232px;
   flex: 0 0 232px;
   display: flex;
   flex-direction: column;
-  padding: 22px 14px 16px;
+  padding: 22px var(--sidebar-pad-x) 16px;
   overflow: hidden;
   color: #dce6f5;
   background:
@@ -108,9 +109,10 @@ textarea {
 .sidebar-toggle svg { width: 15px; height: 15px; }
 
 .platform-sidebar.is-collapsed {
+  --sidebar-pad-x: 10px;
   width: 76px;
   flex-basis: 76px;
-  padding-inline: 10px;
+  padding-inline: var(--sidebar-pad-x);
 }
 
 .platform-sidebar.is-collapsed .brand-block {
@@ -159,6 +161,30 @@ textarea {
 .brand-mark svg { width: 25px; height: 25px; }
 .brand-name { color: #fff; font-size: 15px; font-weight: 760; letter-spacing: 0.12em; }
 .brand-subtitle { margin-top: 2px; color: #7486a4; font-size: 11px; letter-spacing: 0.08em; }
+.sidebar-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  margin-inline: calc(-1 * var(--sidebar-pad-x));
+  padding-inline: var(--sidebar-pad-x);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.sidebar-scroll::-webkit-scrollbar { width: 6px; }
+.sidebar-scroll::-webkit-scrollbar-track { background: transparent; }
+.sidebar-scroll::-webkit-scrollbar-thumb { border-radius: 999px; background: rgba(139, 170, 235, 0.28); }
+.sidebar-scroll::-webkit-scrollbar-thumb:hover { background: rgba(139, 170, 235, 0.55); }
+
+@supports (-moz-appearance: none) {
+  .sidebar-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(139, 170, 235, 0.38) transparent;
+  }
+}
+
 .nav-section-label { padding: 14px 10px 9px; color: #61738f; font-size: 10px; font-weight: 700; letter-spacing: 0.13em; }
 .platform-nav { display: flex; flex-direction: column; gap: 7px; }
 
@@ -264,7 +290,7 @@ textarea {
 .login-form { display: flex; flex-direction: column; gap: 9px; margin-top: 16px; }.login-form label { margin-top: 4px; color: #647187; font-size: 10px; font-weight: 650; }.login-form .ant-btn { margin-top: 10px; }
 
 @media (max-width: 900px) {
-  .platform-sidebar { width: 76px; flex-basis: 76px; padding-inline: 10px; }
+  .platform-sidebar { --sidebar-pad-x: 10px; width: 76px; flex-basis: 76px; padding-inline: var(--sidebar-pad-x); }
   .brand-block { justify-content: center; padding-inline: 0; }
   .brand-block > div:last-child,
   .nav-section-label,
