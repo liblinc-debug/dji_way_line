@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { onMounted, reactive, ref } from 'vue'
 import { message } from 'ant-design-vue'
 import { encodeResourceId, taskApiRequest } from '../utils/taskApi.js'
 
@@ -20,8 +20,6 @@ const saving = ref(false)
 const errorText = ref('')
 const editingId = ref('')
 const form = reactive({ name: '', category: 'user', resources: ['planner', 'admin', 'aircraft', 'models'], description: '' })
-const allResourceValues = resourceOptions.map((item) => item.value)
-const selectedResources = computed(() => form.category === 'admin' ? allResourceValues : form.resources)
 
 async function loadData() {
   loading.value = true
@@ -47,18 +45,22 @@ function editRole(role) {
 
 function setCategory(category) {
   form.category = category
-  if (category === 'admin') form.resources = [...allResourceValues]
-  else form.resources = form.resources.filter((resource) => !['users', 'roles'].includes(resource))
+  if (category === 'user') form.resources = form.resources.filter((resource) => !['users', 'roles'].includes(resource))
+}
+
+function toggleResource(value, checked) {
+  form.resources = checked ? [...new Set([...form.resources, value])] : form.resources.filter((item) => item !== value)
 }
 
 async function saveRole() {
   if (!form.name.trim()) return message.warning('请填写角色名称')
+  if (form.category === 'admin' && !form.resources.length) return message.warning('管理员角色至少需要保留一个权限资源')
   saving.value = true
   errorText.value = ''
   try {
     await taskApiRequest(editingId.value ? `/roles/${encodeResourceId(editingId.value)}` : '/roles', {
       method: editingId.value ? 'PUT' : 'POST',
-      body: JSON.stringify({ name: form.name.trim(), category: form.category, resources: selectedResources.value, description: form.description.trim() })
+      body: JSON.stringify({ name: form.name.trim(), category: form.category, resources: form.resources, description: form.description.trim() })
     })
     message.success(editingId.value ? '角色已更新' : '角色已创建')
     resetForm()
@@ -78,7 +80,7 @@ onMounted(loadData)
     <div class="management-scroll">
       <section class="summary-grid">
         <div class="summary-card"><span>角色总数</span><strong>{{ roles.length }}</strong><small>已定义访问角色</small></div>
-        <div class="summary-card accent"><span>管理员角色</span><strong>{{ roles.filter((role) => role.category === 'admin').length }}</strong><small>拥有全部功能权限</small></div>
+        <div class="summary-card accent"><span>管理员角色</span><strong>{{ roles.filter((role) => role.category === 'admin').length }}</strong><small>可写操作，菜单按资源授权</small></div>
         <div class="summary-card success"><span>普通用户角色</span><strong>{{ roles.filter((role) => role.category === 'user').length }}</strong><small>按资源只读访问</small></div>
       </section>
 
@@ -105,15 +107,15 @@ onMounted(loadData)
         </section>
 
         <aside class="management-panel form-panel">
-          <div class="form-heading"><span class="form-icon">{{ editingId ? '✎' : '＋' }}</span><div><h2>{{ editingId ? '编辑角色' : '新增角色' }}</h2><p>管理员拥有全部权限，普通用户仅可查看授权资源</p></div></div>
+          <div class="form-heading"><span class="form-icon">{{ editingId ? '✎' : '＋' }}</span><div><h2>{{ editingId ? '编辑角色' : '新增角色' }}</h2><p>类别决定读写能力，权限资源决定可见菜单</p></div></div>
           <div class="form-body">
             <label>角色名称 <b>*</b></label><a-input v-model:value="form.name" placeholder="请输入角色名称" />
             <label>类别 <b>*</b></label><a-segmented :value="form.category" block :options="[{ label: '管理员', value: 'admin' }, { label: '普通用户', value: 'user' }]" @update:value="setCategory" />
             <label>权限资源</label>
             <div class="resource-options">
-              <a-checkbox v-for="resource in resourceOptions" :key="resource.value" :checked="selectedResources.includes(resource.value)" :disabled="form.category === 'admin' || ['users', 'roles'].includes(resource.value)" @update:checked="form.resources = $event ? [...new Set([...form.resources, resource.value])] : form.resources.filter((item) => item !== resource.value)">{{ resource.label }}</a-checkbox>
+              <a-checkbox v-for="resource in resourceOptions" :key="resource.value" :checked="form.resources.includes(resource.value)" :disabled="form.category === 'user' && ['users', 'roles'].includes(resource.value)" @update:checked="toggleResource(resource.value, $event)">{{ resource.label }}</a-checkbox>
             </div>
-            <small v-if="form.category === 'admin'" class="form-hint">管理员类别自动拥有全部资源与操作权限。</small>
+            <small class="form-hint">{{ form.category === 'admin' ? '管理员类别可执行写操作；权限资源决定可见菜单，可按需裁剪（至少保留一项）。' : '普通用户为只读访问，人员管理与角色管理资源不可授予。' }}</small>
             <label>说明</label><a-textarea v-model:value="form.description" :maxlength="500" :rows="3" show-count placeholder="填写角色职责或适用范围" />
             <a-button block type="primary" size="large" :loading="saving" @click="saveRole">{{ editingId ? '保存修改' : '创建角色' }}</a-button>
             <a-button block @click="resetForm">{{ editingId ? '取消编辑' : '清空表单' }}</a-button>
