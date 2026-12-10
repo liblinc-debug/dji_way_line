@@ -9,6 +9,7 @@ const resourceOptions = [
   { value: 'aircraft', label: '飞机管理' },
   { value: 'models', label: '机型管理' },
   { value: 'system', label: '系统管理' },
+  { value: 'orgs', label: '组织机构管理' },
   { value: 'users', label: '人员管理' },
   { value: 'roles', label: '角色管理' },
   { value: 'logs', label: '日志查询' }
@@ -45,7 +46,7 @@ function editRole(role) {
 
 function setCategory(category) {
   form.category = category
-  if (category === 'user') form.resources = form.resources.filter((resource) => !['users', 'roles'].includes(resource))
+  if (category === 'user') form.resources = form.resources.filter((resource) => !['orgs', 'users', 'roles'].includes(resource))
 }
 
 function toggleResource(value, checked) {
@@ -113,9 +114,9 @@ onMounted(loadData)
             <label>类别 <b>*</b></label><a-segmented :value="form.category" block :options="[{ label: '管理员', value: 'admin' }, { label: '普通用户', value: 'user' }]" @update:value="setCategory" />
             <label>权限资源</label>
             <div class="resource-options">
-              <a-checkbox v-for="resource in resourceOptions" :key="resource.value" :checked="form.resources.includes(resource.value)" :disabled="form.category === 'user' && ['users', 'roles'].includes(resource.value)" @update:checked="toggleResource(resource.value, $event)">{{ resource.label }}</a-checkbox>
+              <a-checkbox v-for="resource in resourceOptions" :key="resource.value" :checked="form.resources.includes(resource.value)" :disabled="form.category === 'user' && ['orgs', 'users', 'roles'].includes(resource.value)" @update:checked="toggleResource(resource.value, $event)">{{ resource.label }}</a-checkbox>
             </div>
-            <small class="form-hint">{{ form.category === 'admin' ? '管理员类别可执行写操作；权限资源决定可见菜单，可按需裁剪（至少保留一项）。' : '普通用户为只读访问，人员管理与角色管理资源不可授予。' }}</small>
+            <small class="form-hint">{{ form.category === 'admin' ? '管理员类别可执行写操作；权限资源决定可见菜单，可按需裁剪（至少保留一项）。' : '普通用户为只读访问，组织机构、人员与角色管理资源不可授予。' }}</small>
             <label>说明</label><a-textarea v-model:value="form.description" :maxlength="500" :rows="3" show-count placeholder="填写角色职责或适用范围" />
             <a-button block type="primary" size="large" :loading="saving" @click="saveRole">{{ editingId ? '保存修改' : '创建角色' }}</a-button>
             <a-button block @click="resetForm">{{ editingId ? '取消编辑' : '清空表单' }}</a-button>

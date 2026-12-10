@@ -7,10 +7,11 @@ import HomePage from './components/HomePage.vue'
 import LogManagement from './components/LogManagement.vue'
 import ModelManagement from './components/ModelManagement.vue'
 import RoleManagement from './components/RoleManagement.vue'
+import OrganizationManagement from './components/OrganizationManagement.vue'
 import SystemManagement from './components/SystemManagement.vue'
 import UserManagement from './components/UserManagement.vue'
 import WaypointGenerator from './components/WaypointGenerator/index.vue'
-import { getAuthToken, setAuthToken, taskApiRequest } from './utils/taskApi.js'
+import { getAuthToken, getCurrentOrgId, setAuthToken, setCurrentOrgId, taskApiRequest } from './utils/taskApi.js'
 
 const isEmbedded = window.parent && window.parent !== window
 const initialView = readViewFromUrl()
@@ -22,6 +23,7 @@ const loginLoading = ref(false)
 const loginError = ref('')
 const pendingView = ref('')
 const loginForm = reactive({ username: '', password: '' })
+const currentOrgId = ref(getCurrentOrgId())
 
 const viewMetaMap = {
   home: {
@@ -49,6 +51,11 @@ const viewMetaMap = {
     title: '系统管理',
     description: '配置平台 API、MQTT 与 Redpanda 连接'
   },
+  orgs: {
+    eyebrow: 'ORGANIZATION',
+    title: '组织机构管理',
+    description: '维护层级组织机构与上下级关系'
+  },
   users: {
     eyebrow: 'USER ACCESS',
     title: '人员管理',
@@ -74,10 +81,30 @@ const viewMetaMap = {
 const viewMeta = computed(() => viewMetaMap[currentView.value] || viewMetaMap.planner)
 const isReadOnly = computed(() => session.value?.readOnly === true)
 const allowedResources = computed(() => new Set(session.value?.resources || []))
+const orgOptions = computed(() => session.value?.organizations || [])
+const currentOrgName = computed(() => orgOptions.value.find((org) => org.id === currentOrgId.value)?.name || orgOptions.value[0]?.name || '')
+const canSwitchOrg = computed(() => orgOptions.value.length > 1)
+
+// The server validates X-Org-Id against the user's memberships; keep the
+// client selection in sync with the session so a stale value never sticks.
+function syncCurrentOrg(payload) {
+  const list = payload?.organizations || []
+  const preferred = getCurrentOrgId()
+  const fallback = payload?.defaultOrgId || list[0]?.id || ''
+  const next = list.some((org) => org.id === preferred) ? preferred : fallback
+  currentOrgId.value = next
+  setCurrentOrgId(next)
+}
+
+function switchOrg(id) {
+  if (!id || id === currentOrgId.value) return
+  currentOrgId.value = id
+  setCurrentOrgId(id)
+}
 
 function readViewFromUrl() {
   const view = new URLSearchParams(window.location.search).get('view')
-  return ['planner', 'admin', 'aircraft', 'models', 'system', 'users', 'roles', 'logs'].includes(view) ? view : 'home'
+  return ['planner', 'admin', 'aircraft', 'models', 'system', 'orgs', 'users', 'roles', 'logs'].includes(view) ? view : 'home'
 }
 
 function switchView(view) {
@@ -127,6 +154,7 @@ async function restoreSession() {
   }
   try {
     session.value = await taskApiRequest('/auth/me')
+    syncCurrentOrg(session.value)
     if (currentView.value !== 'home' && !allowedResources.value.has(currentView.value)) currentView.value = 'home'
   } catch {
     setAuthToken('')
@@ -145,6 +173,7 @@ async function login() {
     const data = await taskApiRequest('/auth/login', { method: 'POST', body: JSON.stringify(loginForm) })
     setAuthToken(data.token)
     session.value = data.session
+    syncCurrentOrg(data.session)
     loginOpen.value = false
     loginForm.password = ''
     const next = pendingView.value
@@ -275,6 +304,11 @@ onBeforeUnmount(() => {
             <span class="nav-arrow">›</span>
           </button>
 
+          <button v-if="allowedResources.has('orgs')" :class="['platform-nav-item', { active: currentView === 'orgs' }]" title="组织机构管理" @click="switchView('orgs')">
+            <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none"><rect x="9" y="3" width="6" height="5" rx="1" stroke="currentColor" stroke-width="1.6"/><rect x="3" y="16" width="6" height="5" rx="1" stroke="currentColor" stroke-width="1.6"/><rect x="15" y="16" width="6" height="5" rx="1" stroke="currentColor" stroke-width="1.6"/><path d="M12 8v4M6 16v-4h12v4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>
+            <span class="nav-copy"><strong>组织机构管理</strong><small>层级机构与上下级关系</small></span><span class="nav-arrow">›</span>
+          </button>
+
           <button v-if="allowedResources.has('users')" :class="['platform-nav-item', { active: currentView === 'users' }]" title="人员管理" @click="switchView('users')">
             <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none"><circle cx="9" cy="8" r="3" stroke="currentColor" stroke-width="1.7"/><path d="M3.5 19c.5-4 2.2-6 5.5-6s5 2 5.5 6M16 9h5m-2.5-2.5v5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
             <span class="nav-copy"><strong>人员管理</strong><small>账号、密码与角色分配</small></span><span class="nav-arrow">›</span>
@@ -302,7 +336,7 @@ onBeforeUnmount(() => {
 
       <div class="sidebar-footer">
         <span class="version-dot"></span>
-        <div><strong>Platform 1.8</strong><small>Server + Client 架构</small></div>
+        <div><strong>Platform 1.9</strong><small>Server + Client 架构</small></div>
         <button
           class="sidebar-toggle"
           type="button"
@@ -332,16 +366,29 @@ onBeforeUnmount(() => {
           <span><i class="stack-dot mqtt"></i>MQTT</span>
           <span><i class="stack-dot stream"></i>Redpanda</span>
           <button v-if="session" class="account-button" type="button" title="退出登录" @click="logout"><b>{{ session.user.name }}</b><small>{{ session.role.name }}{{ isReadOnly ? ' · 只读' : '' }}</small></button>
+          <a-dropdown v-if="session && canSwitchOrg" :trigger="['click']">
+            <button class="org-button" type="button" title="点击切换所属机构">
+              <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M3 17V6l7-3 7 3v11M7 17v-5h6v5M3 17h14" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+              <span>{{ currentOrgName }}</span><i class="org-caret">▾</i>
+            </button>
+            <template #overlay>
+              <a-menu :selected-keys="[currentOrgId]" @click="({ key }) => switchOrg(key)">
+                <a-menu-item v-for="org in orgOptions" :key="org.id">{{ org.name }}</a-menu-item>
+              </a-menu>
+            </template>
+          </a-dropdown>
+          <span v-else-if="session" class="org-button is-static" title="当前所属机构">{{ currentOrgName }}</span>
           <button v-else class="login-button" type="button" @click="loginOpen = true">登录</button>
         </div>
       </header>
 
-      <main class="platform-content">
+      <main class="platform-content" :key="currentOrgId || 'none'">
         <HomePage v-if="currentView === 'home'" @navigate="switchView" />
         <AdminConsole v-else-if="currentView === 'admin'" :read-only="isReadOnly" />
         <AircraftManagement v-else-if="currentView === 'aircraft'" :read-only="isReadOnly" />
         <ModelManagement v-else-if="currentView === 'models'" :read-only="isReadOnly" />
         <SystemManagement v-else-if="currentView === 'system'" :read-only="isReadOnly" />
+        <OrganizationManagement v-else-if="currentView === 'orgs'" />
         <UserManagement v-else-if="currentView === 'users'" />
         <RoleManagement v-else-if="currentView === 'roles'" />
         <LogManagement v-else-if="currentView === 'logs'" />

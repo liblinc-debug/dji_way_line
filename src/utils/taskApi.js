@@ -16,10 +16,21 @@ export function setAuthToken(token) {
   else localStorage.removeItem('uav_task_auth_token')
 }
 
+export function getCurrentOrgId() {
+  return localStorage.getItem('uav_task_current_org') || ''
+}
+
+export function setCurrentOrgId(id) {
+  if (id) localStorage.setItem('uav_task_current_org', id)
+  else localStorage.removeItem('uav_task_current_org')
+}
+
 export async function authFetch(url, options = {}) {
   const token = getAuthToken()
   const headers = { ...options.headers }
   if (token) headers.Authorization = `Bearer ${token}`
+  const orgId = getCurrentOrgId()
+  if (orgId) headers['X-Org-Id'] = orgId
   const response = await fetch(url, { ...options, headers })
   if (response.status === 401) {
     setAuthToken('')

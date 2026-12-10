@@ -275,6 +275,12 @@ textarea {
 .account-button { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding: 3px 10px; color: #26354d; background: #fff; }
 .account-button b { font-size: 10px; line-height: 1.2; }.account-button small { color: #8490a2; font-size: 8px; }.account-button:hover { border-color: #9ebcff; background: #f6f9ff; }
 .login-button { padding: 0 13px; color: #fff; font-size: 10px; font-weight: 650; background: #2970ff; }
+.header-stack .org-button { display: inline-flex; align-items: center; gap: 6px; min-height: 31px; padding: 0 10px; border: 1px solid #dbe3ee; border-radius: 8px; background: #fff; color: #26354d; font-size: 10px; font-weight: 650; cursor: pointer; white-space: nowrap; }
+.header-stack .org-button svg { width: 13px; height: 13px; color: #2970ff; }
+.header-stack .org-button:hover { border-color: #9ebcff; background: #f6f9ff; }
+.header-stack .org-button .org-caret { font-style: normal; font-size: 9px; color: #8490a2; }
+.header-stack .org-button.is-static { cursor: default; background: #f8fafc; color: #667286; }
+.header-stack .org-button.is-static:hover { border-color: #dbe3ee; background: #f8fafc; }
 .stack-dot { width: 5px; height: 5px; border-radius: 50%; }
 .stack-dot.mqtt { background: #3b82f6; }
 .stack-dot.stream { background: #8b5cf6; }
