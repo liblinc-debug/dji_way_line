@@ -1,7 +1,9 @@
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { checkRouteAircraftCompatibility, getMissionLinkingSummary } from '../utils/routeLinking.js'
-import { authFetch, getTaskApiBase } from '../utils/taskApi.js'
+import { authFetch, getCurrentOrgName, getTaskApiBase } from '../utils/taskApi.js'
+
+const currentOrgName = getCurrentOrgName()
 
 const props = defineProps({ readOnly: { type: Boolean, default: false } })
 
@@ -377,12 +379,14 @@ onMounted(async () => {
           <span class="operation-stat"><b>{{ aircrafts.length }}</b> 架飞机</span>
           <span class="w-1 h-1 rounded-full bg-gray-300"></span>
           <span class="operation-stat"><b>{{ models.length }}</b> 个机型</span>
+          <a-tag v-if="currentOrgName" color="geekblue">归属机构 · {{ currentOrgName }}</a-tag>
         </div>
       </div>
 
       <div class="flex-1 min-h-0 overflow-y-auto p-5 admin-scrollbar">
         <a-alert v-if="errorText" class="mb-4" type="error" show-icon :message="errorText" />
         <a-alert v-if="props.readOnly" class="mb-4" type="info" show-icon message="当前角色为只读模式，发布、测试运行和 ACK 注入操作已隐藏。" />
+        <a-alert v-if="currentOrgName" class="mb-4" type="info" show-icon :message="`当前机构：${currentOrgName}。发布的任务与派发记录将归属该机构，列表数据也按该机构及其下级机构过滤。`" />
 
         <section class="editor-shell mb-5">
           <div class="editor-shell-head">

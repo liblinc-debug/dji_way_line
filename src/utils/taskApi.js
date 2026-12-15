@@ -25,6 +25,17 @@ export function setCurrentOrgId(id) {
   else localStorage.removeItem('uav_task_current_org')
 }
 
+// The current organization name is kept locally so data pages can show which
+// scope newly created records will belong to without extra API calls.
+export function getCurrentOrgName() {
+  return localStorage.getItem('uav_task_current_org_name') || ''
+}
+
+export function setCurrentOrgName(name) {
+  if (name) localStorage.setItem('uav_task_current_org_name', name)
+  else localStorage.removeItem('uav_task_current_org_name')
+}
+
 export async function authFetch(url, options = {}) {
   const token = getAuthToken()
   const headers = { ...options.headers }

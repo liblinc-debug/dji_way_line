@@ -91,6 +91,9 @@
                 <span>{{ getDroneName(item.config.aircraftModel, item.config.droneEnumValue, item.config.droneSubEnumValue) }}</span>
               </div>
               <div class="flex items-center gap-1 mt-1 flex-wrap">
+                <a-tag v-if="item.orgName || item.orgId" color="geekblue" class="!text-[10px] !px-1 !py-0">
+                  机构 · {{ item.orgName || item.orgId }}
+                </a-tag>
                 <a-tag v-for="code in getLinkedModelCodes(item)" :key="`${item.id}-${code}`" color="blue" class="!text-[10px] !px-1 !py-0">
                   {{ code }}
                 </a-tag>

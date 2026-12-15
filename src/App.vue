@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { message } from 'ant-design-vue'
 import AdminConsole from './components/AdminConsole.vue'
 import AircraftManagement from './components/AircraftManagement.vue'
@@ -11,7 +11,7 @@ import OrganizationManagement from './components/OrganizationManagement.vue'
 import SystemManagement from './components/SystemManagement.vue'
 import UserManagement from './components/UserManagement.vue'
 import WaypointGenerator from './components/WaypointGenerator/index.vue'
-import { getAuthToken, getCurrentOrgId, setAuthToken, setCurrentOrgId, taskApiRequest } from './utils/taskApi.js'
+import { getAuthToken, getCurrentOrgId, setAuthToken, setCurrentOrgId, setCurrentOrgName, taskApiRequest } from './utils/taskApi.js'
 
 const isEmbedded = window.parent && window.parent !== window
 const initialView = readViewFromUrl()
@@ -84,6 +84,7 @@ const allowedResources = computed(() => new Set(session.value?.resources || []))
 const orgOptions = computed(() => session.value?.organizations || [])
 const currentOrgName = computed(() => orgOptions.value.find((org) => org.id === currentOrgId.value)?.name || orgOptions.value[0]?.name || '')
 const canSwitchOrg = computed(() => orgOptions.value.length > 1)
+watch(currentOrgName, (name) => setCurrentOrgName(name), { immediate: true })
 
 // The server validates X-Org-Id against the user's memberships; keep the
 // client selection in sync with the session so a stale value never sticks.

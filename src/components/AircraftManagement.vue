@@ -1,9 +1,10 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import { Modal, message } from 'ant-design-vue'
-import { encodeResourceId, taskApiRequest } from '../utils/taskApi.js'
+import { encodeResourceId, getCurrentOrgName, taskApiRequest } from '../utils/taskApi.js'
 
 const props = defineProps({ readOnly: { type: Boolean, default: false } })
+const currentOrgName = getCurrentOrgName()
 
 const models = ref([])
 const aircrafts = ref([])
@@ -138,7 +139,7 @@ onMounted(loadData)
 
           <div class="resource-table-wrap">
             <table class="resource-table">
-              <thead><tr><th v-if="!props.readOnly" class="check-cell"></th><th>飞机</th><th>绑定机型</th><th>网络地址</th><th>描述</th><th>运行状态</th><th v-if="!props.readOnly" class="action-cell">操作</th></tr></thead>
+              <thead><tr><th v-if="!props.readOnly" class="check-cell"></th><th>飞机</th><th>绑定机型</th><th>网络地址</th><th>描述</th><th>运行状态</th><th>所属机构</th><th v-if="!props.readOnly" class="action-cell">操作</th></tr></thead>
               <tbody>
                 <tr v-for="aircraft in filteredAircrafts" :key="aircraft.aircraftId">
                   <td v-if="!props.readOnly" class="check-cell"><a-checkbox :checked="selectedIds.includes(aircraft.aircraftId)" :disabled="aircraft.status === 'online'" @update:checked="toggleSelection(aircraft.aircraftId, $event)" /></td>
@@ -147,9 +148,10 @@ onMounted(loadData)
                   <td>{{ aircraft.ipAddr || '-' }}</td>
                   <td class="description-cell" :title="aircraft.description || ''">{{ aircraft.description || '-' }}</td>
                   <td><span :class="['status-badge', aircraft.status]"><i></i>{{ aircraft.status === 'online' ? '在线' : aircraft.status === 'maintenance' ? '维护中' : '离线' }}</span></td>
+                  <td><a-tag color="geekblue">{{ aircraft.orgName || aircraft.orgId || '-' }}</a-tag></td>
                   <td v-if="!props.readOnly" class="action-cell"><a-button type="link" @click="editAircraft(aircraft)">编辑</a-button><a-button type="link" danger :disabled="aircraft.status === 'online'" @click="removeAircraft(aircraft)">删除</a-button></td>
                 </tr>
-                <tr v-if="!filteredAircrafts.length"><td colspan="7"><a-empty description="暂无匹配飞机" /></td></tr>
+                <tr v-if="!filteredAircrafts.length"><td colspan="8"><a-empty description="当前机构暂无匹配飞机" /></td></tr>
               </tbody>
             </table>
           </div>
@@ -164,6 +166,7 @@ onMounted(loadData)
             <label>机载节点 IP</label><a-input v-model:value="form.ipAddr" placeholder="例如 192.168.1.20" />
             <label>描述</label><a-textarea v-model:value="form.description" :maxlength="500" :rows="3" show-count placeholder="填写飞机用途、部署位置或备注信息" />
             <label>运行状态</label><a-segmented v-model:value="form.status" block :options="[{ label: '离线', value: 'offline' }, { label: '在线', value: 'online' }, { label: '维护中', value: 'maintenance' }]" />
+            <div v-if="currentOrgName" class="org-scope-hint">归属机构：<b>{{ currentOrgName }}</b><small>{{ editingId ? '编辑不改变原归属' : '新建数据将记录当前机构' }}</small></div>
             <a-button block type="primary" size="large" :loading="saving" @click="saveAircraft">{{ editingId ? '保存修改' : '创建飞机资产' }}</a-button>
             <a-button block @click="resetForm">{{ editingId ? '取消编辑' : '清空表单' }}</a-button>
           </div>

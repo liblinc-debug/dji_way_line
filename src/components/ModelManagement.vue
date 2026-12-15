@@ -1,9 +1,10 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import { Modal, message } from 'ant-design-vue'
-import { encodeResourceId, taskApiRequest } from '../utils/taskApi.js'
+import { encodeResourceId, getCurrentOrgName, taskApiRequest } from '../utils/taskApi.js'
 
 const props = defineProps({ readOnly: { type: Boolean, default: false } })
+const currentOrgName = getCurrentOrgName()
 
 const models = ref([])
 const aircrafts = ref([])
@@ -176,7 +177,7 @@ onMounted(loadData)
 
           <div class="resource-table-wrap">
             <table class="resource-table">
-              <thead><tr><th v-if="!props.readOnly" class="check-cell"></th><th>机型</th><th>厂商</th><th>描述</th><th>能力摘要</th><th>关联飞机</th><th v-if="!props.readOnly" class="action-cell">操作</th></tr></thead>
+              <thead><tr><th v-if="!props.readOnly" class="check-cell"></th><th>机型</th><th>厂商</th><th>描述</th><th>能力摘要</th><th>关联飞机</th><th>所属机构</th><th v-if="!props.readOnly" class="action-cell">操作</th></tr></thead>
               <tbody>
                 <tr v-for="model in filteredModels" :key="model.modelCode">
                   <td v-if="!props.readOnly" class="check-cell"><a-checkbox :checked="selectedCodes.includes(model.modelCode)" @update:checked="toggleSelection(model.modelCode, $event)" /></td>
@@ -185,9 +186,10 @@ onMounted(loadData)
                   <td class="description-cell" :title="model.description || ''">{{ model.description || '-' }}</td>
                   <td><div class="capability-tags"><a-tag v-if="model.capabilities?.supports_gimbal" color="blue">云台</a-tag><a-tag v-if="model.capabilities?.supports_actuator" color="purple">执行器</a-tag><span v-if="!Object.values(model.capabilities || {}).some(Boolean)">暂无能力</span></div></td>
                   <td>{{ aircrafts.filter((item) => item.modelCode === model.modelCode).length }} 架</td>
+                  <td><a-tag color="geekblue">{{ model.orgName || model.orgId || '-' }}</a-tag></td>
                   <td v-if="!props.readOnly" class="action-cell"><a-button type="link" @click="editModel(model)">编辑</a-button><a-button type="link" danger @click="removeModel(model)">删除</a-button></td>
                 </tr>
-                <tr v-if="!filteredModels.length"><td colspan="7"><a-empty description="暂无匹配机型" /></td></tr>
+                <tr v-if="!filteredModels.length"><td colspan="8"><a-empty description="当前机构暂无匹配机型" /></td></tr>
               </tbody>
             </table>
           </div>
@@ -205,6 +207,7 @@ onMounted(loadData)
               <a-checkbox v-model:checked="form.supports_gimbal"><span>云台控制</span><small>支持航点云台动作</small></a-checkbox>
               <a-checkbox v-model:checked="form.supports_actuator"><span>外部执行器</span><small>支持撒放、继电器等动作</small></a-checkbox>
             </div>
+            <div v-if="currentOrgName" class="org-scope-hint">归属机构：<b>{{ currentOrgName }}</b><small>{{ editingCode ? '编辑不改变原归属' : '新建数据将记录当前机构' }}</small></div>
             <a-button block type="primary" size="large" :loading="saving" @click="saveModel">{{ editingCode ? '保存修改' : '创建机型模板' }}</a-button>
             <a-button block @click="resetForm">{{ editingCode ? '取消编辑' : '清空表单' }}</a-button>
           </div>
