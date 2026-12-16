@@ -212,7 +212,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <component :is="currentView === 'admin' ? AdminConsole : WaypointGenerator" v-if="isEmbedded && session" :read-only="isReadOnly" />
+  <component :is="currentView === 'admin' ? AdminConsole : WaypointGenerator" v-if="isEmbedded && session" :key="currentOrgId || 'none'" :read-only="isReadOnly" />
   <div v-else-if="isEmbedded" class="embedded-login-backdrop"></div>
 
   <div v-else class="platform-shell">

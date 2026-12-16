@@ -2,8 +2,10 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { checkRouteAircraftCompatibility, getMissionLinkingSummary } from '../utils/routeLinking.js'
 import { authFetch, getCurrentOrgName, getTaskApiBase } from '../utils/taskApi.js'
+import { fetchOrgScope, filterByOrgScope } from '../utils/orgScope.js'
 
 const currentOrgName = getCurrentOrgName()
+const currentOrgScope = ref(null)
 
 const props = defineProps({ readOnly: { type: Boolean, default: false } })
 
@@ -70,7 +72,9 @@ const routeOptionsForDispatch = computed(() => {
 })
 
 const modelCodesForDispatch = computed(() => {
-  const set = new Set(models.value.map((m) => m.modelCode).filter(Boolean))
+  // Only models of the current organization (and its descendants) may be
+  // offered in the "飞机型号" selector.
+  const set = new Set(filterByOrgScope(models.value, currentOrgScope.value).map((m) => m.modelCode).filter(Boolean))
   for (const route of routeLibrary.value) {
     const summary = getMissionLinkingSummary(route)
     for (const code of summary.modelCodes || []) {
@@ -86,9 +90,12 @@ const missionLinkingSummary = computed(() => {
 })
 
 const aircraftOptionsForDispatch = computed(() => {
+  // "飞机选择" must never list aircraft outside the current organization scope,
+  // even if a stale response is cached by the browser.
+  const scoped = filterByOrgScope(aircrafts.value, currentOrgScope.value)
   const byModel = dispatchForm.aircraftModelCode
-    ? aircrafts.value.filter((a) => String(a.modelCode || '') === String(dispatchForm.aircraftModelCode))
-    : aircrafts.value
+    ? scoped.filter((a) => String(a.modelCode || '') === String(dispatchForm.aircraftModelCode))
+    : scoped
   if (!dispatchForm.auto_filter_aircraft) return byModel
   const allowed = new Set(
     compatibleAircraftRows.value
@@ -117,17 +124,35 @@ const isTestRunDisabled = computed(() => {
   return false
 })
 
-function loadRouteLibraryFromLocal() {
+function loadRouteDraftsFromLocal() {
   try {
     const raw = localStorage.getItem(ROUTE_LIBRARY_STORAGE_KEY)
-    if (!raw) {
-      routeLibrary.value = []
-      return
-    }
+    if (!raw) return []
     const parsed = JSON.parse(raw)
-    routeLibrary.value = Array.isArray(parsed) ? parsed : []
+    return Array.isArray(parsed) ? parsed : []
   } catch (err) {
-    routeLibrary.value = []
+    errorText.value = `航线库读取失败: ${err.message}`
+    return []
+  }
+}
+
+// The server wayline list is authoritative and already scoped to the current
+// organization. Browser-only drafts are only merged in when they belong to the
+// visible organizations, so the "航线选择" selector never crosses scopes.
+async function loadRouteLibrary(scope) {
+  try {
+    const data = await request('/waylines')
+    const remote = Array.isArray(data.items) ? data.items : []
+    let routes = filterByOrgScope(remote, scope)
+    if (scope) {
+      const remoteIds = new Set(remote.map((r) => String(r.id)))
+      const drafts = filterByOrgScope(loadRouteDraftsFromLocal(), scope)
+        .filter((r) => !remoteIds.has(String(r.id)))
+      routes = [...routes, ...drafts]
+    }
+    routeLibrary.value = routes
+  } catch (err) {
+    routeLibrary.value = filterByOrgScope(loadRouteDraftsFromLocal(), scope)
     errorText.value = `航线库读取失败: ${err.message}`
   }
 }
@@ -142,7 +167,7 @@ function recalcCompatibility() {
 
   const okRows = []
   const badRows = []
-  for (const aircraft of aircrafts.value) {
+  for (const aircraft of filterByOrgScope(aircrafts.value, currentOrgScope.value)) {
     const publishResult = checkRouteAircraftCompatibility({
       mission: route,
       aircraft,
@@ -355,8 +380,14 @@ watch(
   }
 )
 
+function refreshRouteLibrary() {
+  loadRouteLibrary(currentOrgScope.value)
+}
+
 onMounted(async () => {
-  loadRouteLibraryFromLocal()
+  const scope = await fetchOrgScope()
+  currentOrgScope.value = scope
+  await loadRouteLibrary(scope)
   await Promise.all([loadModels(), loadAircrafts()])
   if (!dispatchForm.aircraftModelCode && modelCodesForDispatch.value.length > 0) {
     dispatchForm.aircraftModelCode = modelCodesForDispatch.value[0]
@@ -395,7 +426,7 @@ onMounted(async () => {
               <span class="font-bold tracking-tight text-gray-700">发布配置</span>
             </div>
             <div class="flex gap-2">
-              <a-button size="small" @click="loadRouteLibraryFromLocal">刷新航线库</a-button>
+              <a-button size="small" @click="refreshRouteLibrary">刷新航线库</a-button>
               <a-button v-if="!props.readOnly" size="small" @click="testRunMission" :disabled="isTestRunDisabled" :loading="loading.dispatch && submittingMode === 'test'">
                 测试运行
               </a-button>
@@ -419,7 +450,7 @@ onMounted(async () => {
                 <a-select :value="dispatchForm.route_id" class="w-full" placeholder="按所选机型筛选任务/航线"
                   @update:value="dispatchForm.route_id = $event">
                   <a-select-option v-for="r in routeOptionsForDispatch" :key="r.id" :value="String(r.id)">
-                    {{ r.name || r.id }}
+                    {{ r.name || r.id }}<span v-if="r.orgName"> · {{ r.orgName }}</span>
                   </a-select-option>
                 </a-select>
               </div>
@@ -427,7 +458,7 @@ onMounted(async () => {
                 <div class="field-label">飞机选择</div>
                 <a-select :value="dispatchForm.aircraftId" class="w-full" placeholder="选择 aircraft" @update:value="dispatchForm.aircraftId = $event">
                   <a-select-option v-for="a in aircraftOptionsForDispatch" :key="a.aircraftId" :value="a.aircraftId">
-                    {{ a.aircraftId }} · {{ a.name }} · {{ a.status }}
+                    {{ a.aircraftId }} · {{ a.name }} · {{ a.status }}<span v-if="a.orgName"> · {{ a.orgName }}</span>
                   </a-select-option>
                 </a-select>
                 <div v-if="selectedAircraft" class="mt-2 text-[11px] text-gray-500">

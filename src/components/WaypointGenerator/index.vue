@@ -117,6 +117,7 @@ import { mergeDerivedRequirements, normalizeRouteLinking } from '../../utils/rou
 import { gcj02ToWgs84 } from '../../utils/coordTransform.js';
 import { OBSTACLE_AVOIDANCE_DEFAULT } from '../../types/missionConfig.js';
 import { authFetch, getTaskApiBase } from '../../utils/taskApi.js';
+import { fetchOrgScope, filterMissionsByOrgScope, stampMissionOrg } from '../../utils/orgScope.js';
 import { convertAIPlanToMission } from '../../missionPlanner/adapter.js';
 import { reverseGeocodePoint } from '../../services/aiMissionService.js';
 import AIMissionPanel from '../aiMission/AIMissionPanel.vue';
@@ -133,6 +134,7 @@ const MISSIONS_GCJ02_BACKUP_KEY = 'missions-gcj02-backup-v1';
 const UI_STATE_STORAGE_KEY = 'waypoint-generator-ui-state';
 const MISSION_COORDINATE_SYSTEM = 'WGS84';
 const apiBase = ref(getTaskApiBase());
+const currentOrgScope = ref(null);
 
 const missions = ref([]);
 const currentView = ref('library');
@@ -255,6 +257,11 @@ const toBackendTaskRequest = (mission = {}) => {
 };
 
 const syncMissionToBackend = async (mission) => {
+  // Keep the browser-local draft in the same organization as the server
+  // document so switching organizations does not orphan it. The backend stamps
+  // orgId itself and never trusts the client value.
+  stampMissionOrg(mission, currentOrgScope.value);
+  saveMissionsToStorage();
   try {
     await request('/waylines', {
       method: 'POST',
@@ -279,17 +286,23 @@ const syncMissionToBackend = async (mission) => {
   return true;
 };
 
-const loadMissionsFromBackend = async () => {
+const loadMissionsFromBackend = async (scope = currentOrgScope.value) => {
   try {
     const result = await request('/waylines');
+    // The server list is already filtered by the current organization, so it is
+    // authoritative -- never merge the full browser-local cache back into it.
     const remote = Array.isArray(result?.items) ? result.items.map(normalizeMission) : [];
-    if (!remote.length) return;
-    const merged = new Map(missions.value.map(mission => [String(mission.id), mission]));
-    remote.forEach((mission) => merged.set(String(mission.id), mission));
-    missions.value = [...merged.values()];
+    const allowedRemote = filterMissionsByOrgScope(remote, scope);
+    const remoteIds = new Set(remote.map((mission) => String(mission.id)));
+    const localDrafts = scope
+      ? filterMissionsByOrgScope(missions.value, scope).filter((mission) => !remoteIds.has(String(mission.id)))
+      : [];
+    missions.value = [...allowedRemote, ...localDrafts];
     saveMissionsToStorage();
   } catch (error) {
     console.warn('Failed to load waylines from backend', error);
+    // Never fall back to the unfiltered local cache.
+    missions.value = filterMissionsByOrgScope(missions.value, scope);
     message.warning(`服务端航线库读取失败，当前显示本地缓存：${error.message}`);
   }
 };
@@ -1037,8 +1050,11 @@ const defaultMissionConfig = {
   }
 };
 
-onMounted(() => {
+onMounted(async () => {
   applyEmbeddedContext(getQueryContext());
+
+  const scope = await fetchOrgScope();
+  currentOrgScope.value = scope;
 
   const saved = localStorage.getItem(MISSIONS_STORAGE_KEY);
   if (saved) {
@@ -1050,8 +1066,8 @@ onMounted(() => {
       if (needsCoordinateMigration && !localStorage.getItem(MISSIONS_GCJ02_BACKUP_KEY)) {
         localStorage.setItem(MISSIONS_GCJ02_BACKUP_KEY, saved);
       }
-      missions.value = savedMissions.map(normalizeMission);
-      localStorage.setItem(MISSIONS_STORAGE_KEY, JSON.stringify(missions.value));
+      missions.value = filterMissionsByOrgScope(savedMissions.map(normalizeMission), scope);
+      saveMissionsToStorage();
     } catch (e) {
       console.error('Failed to load missions', e);
     }
@@ -1061,7 +1077,7 @@ onMounted(() => {
   window.addEventListener('message', handleIframeMessage);
   window.addEventListener('keydown', handleSelectionKeydown);
   postParentMessage('wayline:ready', { version: '1.0.0' });
-  loadMissionsFromBackend();
+  await loadMissionsFromBackend(scope);
   loadAircraftInventory();
 });
 
@@ -1070,8 +1086,20 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', handleSelectionKeydown);
 });
 
-const saveMissionsToStorage = () => {
-  localStorage.setItem(MISSIONS_STORAGE_KEY, JSON.stringify(missions.value));
+// Merge the visible missions back into local storage instead of overwriting it:
+// drafts owned by other organizations must survive an organization switch.
+const saveMissionsToStorage = (options = {}) => {
+  const removeIds = new Set((options.removeIds || []).map(String));
+  try {
+    const raw = localStorage.getItem(MISSIONS_STORAGE_KEY);
+    const stored = raw ? JSON.parse(raw) : [];
+    const byId = new Map((Array.isArray(stored) ? stored : []).map((m) => [String(m?.id), m]));
+    for (const id of removeIds) byId.delete(id);
+    for (const mission of missions.value) byId.set(String(mission.id), mission);
+    localStorage.setItem(MISSIONS_STORAGE_KEY, JSON.stringify([...byId.values()]));
+  } catch (e) {
+    console.error('Failed to save missions', e);
+  }
 };
 
 watch([currentView, editingMission], () => {
@@ -1202,7 +1230,7 @@ const handleWaylineGenerateError = (error = {}) => {
 const deleteMission = async (id) => {
   if (confirm('确定要删除该航线吗？')) {
     missions.value = missions.value.filter(m => m.id !== id);
-    saveMissionsToStorage();
+    saveMissionsToStorage({ removeIds: [String(id)] });
     try {
       await request(`/waylines/${encodeURIComponent(String(id))}`, { method: 'DELETE' });
     } catch (error) {
